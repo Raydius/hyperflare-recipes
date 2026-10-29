@@ -51,6 +51,20 @@ class DraftProposalState:
     confidence: torch.Tensor | None = None
 
 
+def allocate_copy_buffers(capacity, device, *, owner=None):
+    """Decoded-history copy inputs packed per request slot; count 0 leaves a round's proposals unchanged.
+
+    Given the round owner, the buffers are also bound where the shared round's copy proposals read them.
+    """
+    buffers = {"copy_token_ids": torch.full((capacity, 7), -1, dtype=torch.int64, device=device),
+               "copy_token_count": torch.zeros(capacity, dtype=torch.int32, device=device),
+               "copy_expected_consumed": torch.full((capacity,), -1, dtype=torch.int64, device=device),
+               "copy_generation": torch.zeros(capacity, dtype=torch.int64, device=device)}
+    if owner is not None:
+        owner.copy_ids, owner.copy_count = buffers["copy_token_ids"], buffers["copy_token_count"]
+        owner.copy_expected, owner.copy_generation = buffers["copy_expected_consumed"], buffers["copy_generation"]
+    return buffers
+
 def _resolve_copy_proposals(owner, active, safe, before, limits, depth):
     """Validate per-slot host copy proposals and return contiguous prefix masks and token IDs."""
     copy_ids = getattr(owner, "copy_ids", None)
