@@ -323,7 +323,9 @@ class PreparedDecoderState:
     def prepare_residual(self, residual, *, single_row: bool = False):
         if single_row and self.rows != 1:
             raise ValueError("single-row residual checkpoint requires a single-row prefill state")
-        if self.pool.layout.speculative_tokens and self.maintain_draft_state:
+        # The checkpoint feeds the MTP draft; a layout without its region has no draft reading it.
+        regions = {region.name for region in self.pool.layout.regions}
+        if self.maintain_draft_state and "target_residual" in regions:
             residual_width = self.pool.layout.geometry.residual_width
             saved = self.pool.region("target_residual")
             rope = self.pool.region("target_residual_position")
