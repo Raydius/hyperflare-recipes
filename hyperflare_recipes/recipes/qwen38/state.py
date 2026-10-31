@@ -43,9 +43,22 @@ class HybridStateLayout(StateLayout):
         world_size: int = 1,
         draft_config=None,
         geometry: QwenGeometry = QWEN38_GEOMETRY,
+        mtp: bool = True,
+        draft_windows: tuple[int, int, int, int] | None = None,
     ) -> HybridStateLayout:
+        """Lay out one continuation row.
+
+        ``mtp`` keeps the MTP feedback and draft ring regions; without it the
+        speculative widening of the GDN, PLE and QSA histories remains and no
+        draft ring is reported. ``draft_windows=(layers, window, kv_heads,
+        head_dim)`` adds E4M3 ``dflash.{layer}.key``/``value`` sliding-window
+        regions that snapshots copy as plain state.
+        """
         if type(speculative_tokens) is not int or not 0 <= speculative_tokens <= 7:
             raise ValueError("hybrid state supports zero through seven speculative tokens")
+        if draft_windows is not None and (len(draft_windows) != 4
+                or any(type(value) is not int or value <= 0 for value in draft_windows)):
+            raise ValueError("draft windows require positive (layers, window, kv_heads, head_dim)")
         from hyperflare_recipes.components.parallel import TensorParallelShard
 
         TensorParallelShard(0, world_size)
@@ -80,10 +93,15 @@ class HybridStateLayout(StateLayout):
         from hyperflare_recipes.components.tether_geometry import TetherConfig
 
         is_tether = isinstance(draft_config, TetherConfig)
+        if draft_windows is not None:
+            layers, window, kv_heads, head_dim = draft_windows
+            for layer in range(layers):
+                add(f"dflash.{layer}.key", (window, kv_heads, head_dim), torch.float8_e4m3fn)
+                add(f"dflash.{layer}.value", (window, kv_heads, head_dim), torch.float8_e4m3fn)
         ring = 0
-        if speculative_tokens and (draft_config is None or is_tether):
+        if speculative_tokens and mtp and (draft_config is None or is_tether):
             add("target_residual", (g.residual_width,), torch.bfloat16)
-        if speculative_tokens and draft_config is None:
+        if speculative_tokens and mtp and draft_config is None:
             add("target_residual_position", (3,), torch.int64)
             ring = qsa_geometry.raw_ring_capacity
             add("draft_raw_keys", qsa_geometry.raw_k_ring_shape, torch.bfloat16)
@@ -131,6 +149,7 @@ class HybridStatePool(StateStorage):
 
     @classmethod
     def allocate(cls, slots: int, device, *, speculative_tokens: int = 0, world_size: int = 1,
+                 mtp: bool = True, draft_windows: tuple[int, int, int, int] | None = None,
                  storage=None, backed_slots: int | None = None, maximum_rows: int | None = None,
                  draft_config=None, geometry: QwenGeometry = QWEN38_GEOMETRY) -> HybridStatePool:
         if type(slots) is not int or slots < 2:
@@ -142,7 +161,7 @@ class HybridStatePool(StateStorage):
             raise ValueError("partial state backing requires core storage")
         layout = HybridStateLayout.build(
             speculative_tokens=speculative_tokens, world_size=world_size,
-            draft_config=draft_config, geometry=geometry,
+            draft_config=draft_config, geometry=geometry, mtp=mtp, draft_windows=draft_windows,
         )
         backing = (torch.zeros((slots, layout.row_bytes), dtype=torch.uint8, device=device) if storage is None else
             storage.device_allocate(
