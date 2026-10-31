@@ -70,7 +70,9 @@ class PreparedCandidateSelector:
         valid = pred_valid[:, None] & (ids >= 0) & (ids < limit)
         safe_ids = ids.clamp(0, vocab - 1)
         successors = self.weights["successor"][safe_ids]
-        correction = torch.bmm(successors, coded.unsqueeze(-1)).squeeze(-1)
+        # A per-row dot product over the rank; written as a multiply-and-sum so Inductor lowers it to one
+        # fused kernel instead of autotuning a GEMM template for a [rows, top_k, rank] x [rows, rank, 1] product.
+        correction = (successors.float() * coded.float()[:, None, :]).sum(-1)
         scores = self._apply_post_softcap(unary + correction.float())
         scores = torch.where(valid, scores, -torch.inf)
         return scores, valid, safe_ids
