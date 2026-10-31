@@ -561,7 +561,8 @@ class PreparedDecoder:
                  result_runtime=None, qsa_gather_runtime=None, qsa_shard_mode: str | None = None,
                  coordinator=None, sampling_workspace=None, scoring=None, sample: bool = True,
                  lookahead_inputs=None, vocabulary_parallel: bool = False,
-                 feature_taps: tuple[int, ...] = (), auxiliary: torch.Tensor | None = None):
+                 feature_taps: tuple[int, ...] = (), auxiliary: torch.Tensor | None = None,
+                 sampler: bool = True):
         from hyperflare_recipes.components.embedding import PreparedEmbedding
         from hyperflare_recipes.components.linear import UnquantizedProjection
         from hyperflare_recipes.components.recurrent import DeltaMetadata
@@ -1469,9 +1470,11 @@ class PreparedDecoder:
             self.local_logits = scratch.local_logits
         self.scoring = None if scoring is None else scoring.prepare(scratch.hidden, lm_head_weight,
             vocabulary=g.vocab_size, session=session, coordinator=coordinator, name=name + ".prompt")
+        # ``sampler=False`` leaves sampling to the owner while the state still gathers the
+        # sample rows: the mixed round samples its prompt and decode roles separately.
         self.sampler = None
         self.completion_recorder = None
-        if not verification:
+        if not verification and sampler:
             state, inputs = self.state, self.state.inputs
             if self.sample:
                 from ignition.components.sampling import PreparedSampling
