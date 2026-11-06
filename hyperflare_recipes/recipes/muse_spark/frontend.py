@@ -42,8 +42,7 @@ def prepare_frontend(snapshot, *, eos_token_ids):
     return _prepare_frontend(snapshot, eos_token_ids=list(dict.fromkeys([*eos_token_ids, 200001, 200008])))
 
 
-def runtime_assets(snapshot):
+def runtime_assets(snapshot, patch=Path(__file__).with_name("assets") / "chat_template.patch.json"):
     snapshot = Path(snapshot)
     return {"tokenizer": verified_file_asset(snapshot / "tokenizer.json"),
-            "chat_template": annotated_template_asset((snapshot / "chat_template.jinja").read_bytes(),
-                Path(__file__).with_name("assets") / "chat_template.patch.json")}
+            "chat_template": annotated_template_asset((snapshot / "chat_template.jinja").read_bytes(), patch)}

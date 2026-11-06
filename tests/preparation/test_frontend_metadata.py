@@ -31,8 +31,10 @@ from ignition.declaration import SamplingDefaults, SamplingRange
 @pytest.mark.parametrize("recipe", recipes(), ids=lambda recipe: recipe.name)
 def test_default_mode_uses_manually_declared_model_card_sampling(recipe):
     qwen = recipe.name in ("qwen38", "qwen38_dense", "qwen4_35b")
+    # Muse Glimmer carries Muse Spark's defaults (temperature 1, top-p 1, top-k off); the card gives none.
     top_p = (
-        1. if recipe.name in ("deepseek41", "kimi3", "muse_spark", "inkling2", "inkling2_mini", "inkling2_parallax") else
+        1. if recipe.name in ("deepseek41", "kimi3", "muse_spark", "inkling2", "inkling2_mini", "inkling2_parallax",
+                              "muse_glimmer") else
         .99 if recipe.name == "ergo" else .95
     )
     expected = dict(seed=0, temperature=1., top_p=top_p,
@@ -356,7 +358,9 @@ def test_cached_checkpoint_structural_metadata_extracts_without_model_weights(re
         pytest.skip("checkpoint structural metadata is not cached")
     specs = {"qwen38": QWEN38_IMAGE_SPEC, "mimo_v2": MIMO_V2_IMAGE_SPEC,
              "deepseek4": DEEPSEEK4_IMAGE_SPEC, "deepseek41": DEEPSEEK41_IMAGE_SPEC}
-    preprocessor = Path("hyperflare_recipes/recipes/deepseek4/assets/preprocessor_config.json") if recipe.name == "deepseek4" else None
+    # Glimmer's snapshot stores the image settings in processor_config.json, as its frontend reads them.
+    preprocessor = {"deepseek4": Path("hyperflare_recipes/recipes/deepseek4/assets/preprocessor_config.json"),
+                    "muse_glimmer": snapshot / "processor_config.json"}.get(recipe.name)
     token_source = snapshot / "generation_config.json"
     if not token_source.exists():
         token_source = snapshot / "config.json"
