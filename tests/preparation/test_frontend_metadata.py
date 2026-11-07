@@ -32,7 +32,7 @@ from ignition.declaration import SamplingDefaults, SamplingRange
 def test_default_mode_uses_manually_declared_model_card_sampling(recipe):
     qwen = recipe.name in ("qwen38", "qwen38_dense")
     # Muse Glimmer carries Muse Spark's defaults (temperature 1, top-p 1, top-k off); the card gives none.
-    expected = dict(seed=0, temperature=1., top_p=1. if recipe.name in ("deepseek41", "kimi3", "inkling2", "inkling2_mini", "muse_spark", "muse_glimmer") else .95,
+    expected = dict(seed=0, temperature=1., top_p=1. if recipe.name in ("deepseek41", "kimi3", "inkling2", "inkling2_mini", "muse_spark", "muse_glimmer_nvfp4") else .95,
         top_k=20 if qwen else 64 if recipe.name == "gemma4" else -1, min_p=0., repetition_penalty=1., presence_penalty=0., frequency_penalty=0.)
     if qwen:
         expected["ranges"] = {"temperature": {"min": .7, "max": 1.}, "top_p": {"min": .8, "max": .95},
@@ -289,7 +289,7 @@ def test_cached_checkpoint_structural_metadata_extracts_without_model_weights(re
              "deepseek4": DEEPSEEK4_IMAGE_SPEC, "deepseek41": DEEPSEEK41_IMAGE_SPEC}
     # Glimmer's snapshot stores the image settings in processor_config.json, as its frontend reads them.
     preprocessor = {"deepseek4": Path("hyperflare_recipes/recipes/deepseek4/assets/preprocessor_config.json"),
-                    "muse_glimmer": snapshot / "processor_config.json"}.get(recipe.name)
+                    "muse_glimmer_nvfp4": snapshot / "processor_config.json"}.get(recipe.name)
     token_source = snapshot / "generation_config.json"
     if not token_source.exists():
         token_source = snapshot / "config.json"
