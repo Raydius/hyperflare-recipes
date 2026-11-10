@@ -104,7 +104,7 @@ def test_recipe_adapters_preserve_mtp_only_and_validate_direct_configs(monkeypat
     assert config.speculative_widths == plan.speculation.widths
     if not mtp_only:
         return
-    if name in ("kimi3", "gemma4", "nemotron_h"):
+    if name in ("kimi3", "gemma4", "nemotron_h", "qwen38_dflash"):
         with pytest.raises(ValueError, match="--mtp-only requires enabled learned speculation with positive draft depth"):
             replace(config, draft_checkpoint=None)
     else:
