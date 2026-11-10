@@ -54,6 +54,9 @@ _GRAPH_BYTES = {1: 7168 << 20, 2: 8000 << 20, 4: 8576 << 20}
 _GRAPH_BYTES_QWEN4_35B = {1: 5120 << 20, 2: 5632 << 20, 4: 6144 << 20}
 _MOE_DECODE_A16_INTERMEDIATE_WIDTH = 640
 
+# The DFlash2 draft's files: the pinned download's, or a `--draft-model` folder's.
+_DRAFT_FILES = ("config.json", "model.safetensors")
+
 
 def _costs(state_row_bytes, page_layer_bytes, graph_bytes, *, speculating, target_layers=_TARGET_PAGE_LAYERS):
     layers = target_layers + int(speculating)
@@ -154,13 +157,14 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
     speculation = plan.speculation
     draft_snapshot = None
     if speculation is not None and speculation.method == "dflash2":
-        from huggingface_hub import snapshot_download
-        from .draft_config import REPOSITORY, REVISION
+        draft = plan.draft_model
+        if draft is None:
+            from huggingface_hub import snapshot_download
+            from .draft_config import REPOSITORY, REVISION
 
-        draft_snapshot = Path(snapshot_download(
-            REPOSITORY, revision=REVISION, cache_dir=plan.hub_cache,
-            allow_patterns=("config.json", "model.safetensors"),
-        ))
+            draft = snapshot_download(REPOSITORY, revision=REVISION, cache_dir=plan.hub_cache,
+                                      allow_patterns=_DRAFT_FILES)
+        draft_snapshot = Path(draft)
     geometry = (
         QWEN4_35B_GEOMETRY
         if plan.checkpoint.architecture == QWEN4_35B_GEOMETRY.architecture
@@ -276,7 +280,7 @@ RECIPE = Recipe(
             1: _costs(142_821_120, 69_632, _GRAPH_BYTES[1] + (1 << 30), speculating=False),
             2: _costs(71_632_640, 36_864, _GRAPH_BYTES[2] + (1 << 30), speculating=False),
             4: _costs(36_235_008, 36_864, _GRAPH_BYTES[4] + (1 << 30), speculating=False),
-        }), draft_bytes=WEIGHT_BYTES, label="DFlash2", mixed_prefill=False),
+        }), draft_bytes=WEIGHT_BYTES, label="DFlash2", mixed_prefill=False, draft_files=_DRAFT_FILES),
     }),
     max_images=4,
     image_bytes=32 << 20,
