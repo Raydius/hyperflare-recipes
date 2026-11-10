@@ -67,6 +67,9 @@ _VISION_FEATURES = 16_384
 _VISION_TOWER_BYTES_QWEN38 = 326_652_352
 _VISION_TOWER_BYTES_QWEN4_35B = 325_324_224
 
+# The DFlash2 draft's files: the pinned download's, or a `--draft-model` folder's.
+_DRAFT_FILES = ("config.json", "model.safetensors")
+
 
 def _costs(state_row_bytes, page_layer_bytes, graph_bytes, *, speculating, target_layers=_TARGET_PAGE_LAYERS,
            vision_width=QWEN38_GEOMETRY.vision_out_hidden_size,
@@ -371,13 +374,13 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
     speculation = plan.speculation
     draft_snapshot = None
     if speculation is not None and speculation.method == "dflash2":
-        from huggingface_hub import snapshot_download
-        spec = draft_spec(geometry)
-        draft_repo, draft_rev = spec.repository, spec.revision
-        draft_snapshot = Path(snapshot_download(
-            draft_repo, revision=draft_rev, cache_dir=plan.hub_cache,
-            allow_patterns=("config.json", "model.safetensors"),
-        ))
+        draft = plan.draft_model
+        if draft is None:
+            from huggingface_hub import snapshot_download
+            spec = draft_spec(geometry)
+            draft = snapshot_download(spec.repository, revision=spec.revision, cache_dir=plan.hub_cache,
+                                      allow_patterns=_DRAFT_FILES)
+        draft_snapshot = Path(draft)
     prep_kwargs = common_preparation_kwargs(
         plan, compile_forwards=compile_forwards, kernel_cache=kernel_cache, retain_graphs=retain_graphs,
     )
@@ -565,7 +568,8 @@ RECIPE = Recipe(
             1: _costs(142_821_120, 69_632, _GRAPH_BYTES[1] + (1 << 30), speculating=False, world_size=1),
             2: _costs(71_632_640, 36_864, _GRAPH_BYTES[2] + (1 << 30), speculating=False, world_size=2),
             4: _costs(36_235_008, 36_864, _GRAPH_BYTES[4] + (1 << 30), speculating=False, world_size=4),
-        }), draft_bytes=draft_spec(QWEN38_GEOMETRY).weight_bytes, label="DFlash2", mixed_prefill=False),
+        }), draft_bytes=draft_spec(QWEN38_GEOMETRY).weight_bytes, label="DFlash2", mixed_prefill=False,
+            draft_files=_DRAFT_FILES),
     }),
     max_images=4,
     image_bytes=32 << 20,
