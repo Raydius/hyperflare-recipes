@@ -156,7 +156,7 @@ def test_resolve_draft_snapshot_skips_incomplete_indexed_peer_copy(tmp_path):
     assert set(inspect_indexed_checkpoint(selected).tensors) == {"embed", "head"}
 
 
-def _dflash_plan(tmp_path, draft_model, *, speculation=True, name="qwen38_dflash"):
+def _dflash_plan(tmp_path, draft_model, *, speculation=True, name="muse_glimmer_nvfp4"):
     configuration = Configuration(tmp_path / "config.toml", {}, exists=True)
     recipe = next(recipe for recipe in recipes() if recipe.name == name)
     gpus = (planning.Gpu(0, "Blackwell", "GPU-0", 256 << 30, 250 << 30, (12, 0)),)
@@ -173,7 +173,7 @@ def _draft_folder(tmp_path, *names):
     return folder
 
 
-@pytest.mark.parametrize("name,field", [("qwen38_dflash", "draft_checkpoint"), ("muse_glimmer_nvfp4", "draft_snapshot")])
+@pytest.mark.parametrize("name,field", [("muse_glimmer_nvfp4", "draft_snapshot")])
 def test_a_draft_folder_replaces_the_pinned_download(monkeypatch, tmp_path, name, field):
     import huggingface_hub
 
@@ -195,8 +195,6 @@ def test_a_draft_folder_replaces_the_pinned_download(monkeypatch, tmp_path, name
 
 @pytest.mark.parametrize("name,files,speculation,message", [
     ("qwen38", ("config.json", "model.safetensors"), True, "qwen3.8-flash loads no external draft"),
-    ("qwen38_dflash", ("config.json",), True, "lacks model.safetensors"),
-    ("qwen38_dflash", ("config.json", "model.safetensors"), False, "requires speculation"),
     ("muse_glimmer_nvfp4", ("config.json",), True, "lacks model.safetensors"),
     ("muse_glimmer_nvfp4", ("config.json", "model.safetensors"), False, "requires speculation"),
 ])
@@ -213,10 +211,10 @@ def test_recipe_and_draft_model_are_export_flags():
 
     from ignition.cli import _parser
 
-    args = _parser().parse_args(["export", "/ckpt", "--recipe", "qwen38_dflash", "--draft-model", "/draft"])
-    assert args.recipe_name == "qwen38_dflash" and args.draft_model == Path("/draft")
+    args = _parser().parse_args(["export", "/ckpt", "--recipe", "qwen38", "--draft-model", "/draft"])
+    assert args.recipe_name == "qwen38" and args.draft_model == Path("/draft")
     with pytest.raises(SystemExit):
-        _parser().parse_args(["debug-serve", "/ckpt", "--recipe", "qwen38_dflash"])
+        _parser().parse_args(["debug-serve", "/ckpt", "--recipe", "qwen38"])
 
 
 def test_multi_host_export_rejects_a_draft_folder(monkeypatch, tmp_path):
@@ -237,7 +235,7 @@ def test_qwen38_dflash2_loads_a_draft_folder_or_the_pinned_download(monkeypatch,
     import huggingface_hub
 
     from ignition.errors import UsageError
-    from ignition.recipes.qwen38 import draft_config
+    from hyperflare_recipes.recipes.qwen38 import draft_config
 
     monkeypatch.setenv("HOME", str(tmp_path))
     folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
@@ -259,7 +257,7 @@ def test_qwen38_dflash2_loads_a_draft_folder_or_the_pinned_download(monkeypatch,
 
     monkeypatch.setattr(huggingface_hub, "snapshot_download", download)
     prepare = lambda snapshot, config, **options: config
-    monkeypatch.setitem(sys.modules, "ignition.recipes.qwen38.bootstrap", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "hyperflare_recipes.recipes.qwen38.bootstrap", SimpleNamespace(
         PreparationConfig=lambda **options: SimpleNamespace(**options), prepare_model=prepare, prepare_rank=prepare))
 
     def prepared(plan):
