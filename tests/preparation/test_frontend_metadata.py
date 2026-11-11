@@ -30,7 +30,7 @@ from ignition.declaration import SamplingDefaults, SamplingRange
 
 @pytest.mark.parametrize("recipe", recipes(), ids=lambda recipe: recipe.name)
 def test_default_mode_uses_manually_declared_model_card_sampling(recipe):
-    qwen = recipe.name in ("qwen38", "qwen38_dense", "qwen38_dflash", "qwen4_35b")
+    qwen = recipe.name in ("qwen38", "qwen38_dense", "qwen4_35b")
     # Muse Glimmer carries Muse Spark's defaults (temperature 1, top-p 1, top-k off); the card gives none.
     top_p = (
         1. if recipe.name in ("deepseek41", "kimi3", "muse_spark", "inkling2", "inkling2_mini", "inkling2_parallax",
