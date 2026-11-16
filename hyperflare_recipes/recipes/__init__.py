@@ -46,6 +46,7 @@ def recipes() -> tuple[Recipe, ...]:
     from .inkling2_parallax.recipe import RECIPE as inkling2_parallax
     from .mistral5.recipe import RECIPE as mistral5
     from .muse_glimmer_nvfp4.recipe import RECIPE as muse_glimmer_nvfp4
+    from .elephant1.recipe import RECIPE as elephant1
 
     return (qwen38, qwen38_dense, glm53, deepseek41, deepseek4, mimo_v2, kimi3, kimi31, step5,
             nemotron_h, minimax_m3, gemma4, muse_spark, inkling2_mini,

@@ -65,6 +65,9 @@ def test_default_mode_uses_manually_declared_model_card_sampling(recipe):
     elif recipe.name in ("inkling2", "inkling2_mini", "inkling2_parallax"):
         expected["ranges"] = {"top_p": {"min": 1., "max": 1.}, "top_k": {"min": -1, "max": -1},
                               "min_p": {"min": 0., "max": 0.}}
+    elif recipe.name == "elephant1":
+        # The card gives no sampling parameters; it describes single-pass decisions, served greedy.
+        expected.update(top_p=1., top_k=1)
     assert recipe.sampling_defaults.as_dict() == expected
 
 
