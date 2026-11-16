@@ -213,7 +213,7 @@ class RecurrentAttention(torch.nn.Module):
 
 
 def _attention_query_dtype(source, metadata, mode, head_dim, kv_cache_dtype="fp8"):
-    if (kv_cache_dtype != "nvfp4" and mode == "prefill" and source.shape[0] >= 128 and head_dim == 256
+    if (kv_cache_dtype == "fp8" and mode == "prefill" and source.shape[0] >= 128 and head_dim == 256
             and metadata.page_table.shape[0] == 1
             and torch.cuda.get_device_capability(source.device) in ((12, 0), (12, 1))):
         return torch.float8_e4m3fn
