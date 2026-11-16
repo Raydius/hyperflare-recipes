@@ -487,6 +487,7 @@ class PreparedGDN:
                     and isinstance(projection_workspace, ScratchArena) and projection_workspace.overlap):
                 from hyperflare_recipes.components.linear import ParallelProjections
 
+                # NVFP4 projections run in sequence: the parallel join executes MXFP8 and MXFP4 weights only.
                 if ParallelProjections.supports(
                     self.projections["in_proj_qkvz"], self.projections["in_proj_ba"]
                 ):
