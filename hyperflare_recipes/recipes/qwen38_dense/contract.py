@@ -9,7 +9,7 @@ from hyperflare_recipes.components.mixed_batch import mixed_contract_inputs
 from hyperflare_recipes.components.paged_state import validate_kv_cache_dtype
 from ignition.preparation import contract as c
 from ignition.preparation import runtime_core_pb2 as p
-from hyperflare_recipes.recipes.qwen38.contract import PATCH_CAPACITIES, VISION, frontend
+from hyperflare_recipes.recipes.qwen38.contract import PATCH_CAPACITIES, VISION, frontend as qwen_frontend
 
 from .config import PAGE_TOKENS
 
@@ -27,8 +27,11 @@ def checkpoint_encoding(name, dtype, shape, *, kv_cache_dtype="fp8"):
     return c.default_field_encoding(name, dtype, shape)
 
 
-def prepare(signatures, buffers, pool, *, vocabulary, image_slots=0):
-    """Declare the text contract, or with ``image_slots`` the image front end and vision graphs."""
+def prepare(signatures, buffers, pool, *, vocabulary, image_slots=0, frontend=None):
+    """Declare the text contract, or with ``image_slots`` the image front end and vision graphs.
+
+    ``frontend`` replaces the Qwen frontend declaration for a recipe that extends it.
+    """
     vision = image_slots > 0
     kinds = {s.kind for s in signatures.values()}
     if "vision" in kinds and not vision:
@@ -64,4 +67,4 @@ def prepare(signatures, buffers, pool, *, vocabulary, image_slots=0):
                  *regions],
         graphs=graphs,
         vision={**VISION, "feature_slots": image_slots} if vision else None,
-        frontend=frontend(vision=vision))
+        frontend=qwen_frontend(vision=vision) if frontend is None else frontend)
