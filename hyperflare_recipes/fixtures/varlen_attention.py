@@ -23,6 +23,7 @@ class AttentionBenchmarkInputs:
     seed_v: torch.Tensor
     cu_seqlens_q: torch.Tensor
     out: torch.Tensor | None = None
+    cu_seqlens_k: torch.Tensor | None = None
 
     @property
     def nbytes(self):
@@ -101,8 +102,14 @@ def attention_benchmark_inputs(arguments, *, reuse_disposable=False):
     maximum = arguments["max_seqlen_q"]
     if (count - 1) * maximum < query.shape[0]:
         raise ValueError("attention benchmark segments cannot hold the prepared query rows")
-    lengths = (torch.arange(count, device=query.device, dtype=torch.int32) * maximum).clamp_max(query.shape[0])
-    return AttentionBenchmarkInputs(**result, cu_seqlens_q=lengths, out=private_out)
+    def lengths(rows, maximum):
+        return (torch.arange(count, device=query.device, dtype=torch.int32) * maximum).clamp_max(rows)
+
+    keys = arguments.get("cu_seqlens_k")
+    return AttentionBenchmarkInputs(
+        **result, cu_seqlens_q=lengths(query.shape[0], maximum),
+        cu_seqlens_k=None if keys is None else lengths(arguments["k"].shape[0], arguments["max_seqlen_k"]),
+        out=private_out)
 
 
 def input_factory(arguments, *, storage=None, session=None):
@@ -116,8 +123,9 @@ def input_factory(arguments, *, storage=None, session=None):
 def benchmark_call(state, *, arguments, inputs, workspace):
     """Reuse the caller's output only while its backing is available."""
     inputs = inputs()
-    arguments = {**arguments, **{key: getattr(inputs, key)
-                                  for key in ("q", "k", "v", "cu_seqlens_q")}}
+    arguments = {**arguments, **{key: getattr(inputs, key) for key in ("q", "k", "v", "cu_seqlens_q")}}
+    if inputs.cu_seqlens_k is not None:
+        arguments["cu_seqlens_k"] = inputs.cu_seqlens_k
     if inputs.out is not None:
         arguments["out"] = inputs.out
     scratch = planned_scratch(state.scratch_plan.scratch_specs(), workspace)
