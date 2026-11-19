@@ -588,8 +588,7 @@ class PreparedDecoder:
                  coordinator=None, sampling_workspace=None, scoring=None, sample: bool = True,
                  lookahead_inputs=None, vocabulary_parallel: bool = False,
                  tether_ple_inactive=None, grammar_delivery=None,
-                 feature_taps: tuple[int, ...] = (), auxiliary: torch.Tensor | None = None,
-                 sampler: bool = True):
+                 feature_taps: tuple[int, ...] = (), auxiliary: torch.Tensor | None = None):
         from hyperflare_recipes.components.embedding import PreparedEmbedding
         from hyperflare_recipes.components.linear import UnquantizedProjection
         from hyperflare_recipes.components.recurrent import DeltaMetadata
@@ -1541,11 +1540,9 @@ class PreparedDecoder:
         self.scoring = None if scoring is None else scoring.prepare(scratch.hidden, lm_head_weight,
             vocabulary=g.vocab_size, valid_vocabulary=getattr(g, "valid_vocab_size", g.vocab_size),
             session=session, coordinator=coordinator, name=name + ".prompt")
-        # ``sampler=False`` leaves sampling to the owner while the state still gathers the
-        # sample rows: the mixed round samples its prompt and decode roles separately.
         self.sampler = None
         self.completion_recorder = None
-        if not verification and sampler:
+        if not verification:
             state, inputs = self.state, self.state.inputs
             if self.sample:
                 from ignition.components.sampling import PreparedSampling
