@@ -46,6 +46,8 @@ for _container, _fields in (
     ('b12x.moe._shared.kernels.w4a16.prepare.TrellisWeightState',
      ('gate_suh', 'up_suh', 'intermediate_rotations', 'intermediate_sign_table',
       'intermediate_sign_patterns', 'down_svh', 'fc1_pair_modes', 'fc2_pair_modes')),
+    ('hyperflare_recipes.recipes.qwen38_dense.dspark_weights.DraftWeights',
+     ('projection', 'hidden_norm', 'context_kv', 'norm', 'markov_embedding', 'markov_head', 'layers')),
     # b12x packed linear weight objects hold the stored projection bytes.
     ('b12x.gemm.blockscaled._linear.MXFP8LinearWeight', ('weight',)),
     ('b12x.gemm.blockscaled._linear.TensorFP8LinearWeight',
