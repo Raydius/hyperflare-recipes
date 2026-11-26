@@ -182,7 +182,12 @@ RECIPE = Recipe(
     )}),
     # DSpark keeps draft history in ten FP8 page regions beside the target's and no ring in the state row;
     # the row holds eight verification positions. The draft loads every tensor but its confidence head.
+    # Image slots cost what they cost with the DFlash2 draft: the vision storage and a row 256 bytes larger.
+    # The draft uses the target's vocabulary head, so it prepares no draft head format.
     speculative_methods=MappingProxyType({"dspark": SpeculativeMethod(
-        ranks=MappingProxyType({1: RankCosts(166_340_864, 5_505_024, 4 << 30)}),
-        draft_bytes=3_714_705_920, draft_files=_DRAFT_FILES, max_draft_tokens=7)}),
+        ranks=MappingProxyType({1: RankCosts(166_340_864, 5_505_024, 4 << 30,
+            vision_bytes=VISION_BYTES, vision_slot_bytes=VISION_SLOT_BYTES,
+            image_state_row_bytes=166_341_120)}),
+        draft_bytes=3_714_705_920, draft_files=_DRAFT_FILES, max_draft_tokens=7,
+        draft_head_quantizations=())}),
 )
