@@ -138,3 +138,4 @@ def test_text_only_identity_matches_the_recorded_identity():
     image = dict(RECORDED_IDENTITY_INPUTS,
         vision={"image_slots": 4, "patch_capacities": [256]})
     assert bootstrap.session_identity(**image) != identity
+
