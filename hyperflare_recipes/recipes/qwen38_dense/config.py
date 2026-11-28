@@ -235,8 +235,8 @@ class ModelConfig:
         if text["linear_num_value_heads"] // text["linear_num_key_heads"] not in (1, 2, 3):
             raise ValueError("unsupported Qwen dense linear_num_value_heads/linear_num_key_heads ratio")
         rope = text.get("rope_parameters", {})
-        if rope.get("rope_type") != "default" or rope.get("partial_rotary_factor") != .25:
-            raise ValueError("Qwen dense preparation requires default partial rotary embeddings")
+        if rope.get("rope_type") not in ("default", "yarn") or rope.get("partial_rotary_factor") != .25:
+            raise ValueError("Qwen dense preparation requires default or YaRN partial rotary embeddings")
         if not 0 < float(rope.get("rope_theta", 0)) or not 0 < float(text.get("rms_norm_eps", 0)):
             raise ValueError("Qwen rotary frequency base and normalization epsilon must be positive")
         vision_config = validate_vision_config(raw, text) if vision else None

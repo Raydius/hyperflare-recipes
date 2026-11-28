@@ -31,6 +31,9 @@ _DRAFT_FILES = ("config.json", "model.safetensors")
 # Draft positions the DSpark block proposes per round.
 _DSPARK_DRAFT_TOKENS = 7
 
+# A dense checkpoint's rotary geometry equals Qwen3.8 Flash Next's, so its directory takes that recipe's
+# config-driven YaRN context and the checkpoint type that carries the validated rotary parameters.
+from hyperflare_recipes.recipes.qwen38.recipe import Qwen38Checkpoint, inspect_replacement
 from hyperflare_recipes.parameters import (
     DraftModelParameters,
     DraftQuantizationParameters,
@@ -219,6 +222,12 @@ class Qwen38DenseParameters(RecipeParameters):
     packed_prefill: PackedPrefillParameters = PackedPrefillParameters()
     draft_model: DraftModelParameters = DraftModelParameters(files=_DRAFT_FILES, methods=("dspark",))
 
+    def to_dict(self, context: ParameterContext | None = None) -> dict:
+        result = super().to_dict(context)
+        checkpoint = None if context is None else context.checkpoint
+        if isinstance(checkpoint, Qwen38Checkpoint) and checkpoint.rope_parameters is not None:
+            result["rope_parameters"] = dict(checkpoint.rope_parameters)
+        return result
     def _for_context(self, context: ParameterContext | None) -> Qwen38DenseParameters:
         current = self
         if current.speculation is not None and not _speculation_supported(context):
@@ -259,7 +268,6 @@ class Qwen38DenseParameters(RecipeParameters):
                     vision=replace(resolved.vision, language_model_only=True, image_concurrency=None),
                 )
         return resolved
-
     def validate(self, context: ParameterContext) -> None:
         if self.speculation is not None and not _speculation_supported(context):
             raise UsageError(
