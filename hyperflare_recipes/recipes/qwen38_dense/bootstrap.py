@@ -78,8 +78,6 @@ class PreparationConfig(BasePreparationConfig):
     parameters: Qwen38DenseParameters = field(default_factory=_default_parameters)
     device: int = 0
     benchmark_selection: BenchmarkSelection | None = None
-    # Proposal method prepared when `mtp` is set: "dflash2" or "dspark".
-    speculative_method: str = "dflash2"
     draft_snapshot: Path | None = None
 
     @property
@@ -157,6 +155,12 @@ class PreparationConfig(BasePreparationConfig):
             self.speculative_graph_budget or 64, fixed_width=self.speculative_fixed_width)
         if self.speculative_fixed_width is not None and self.speculative_fixed_width not in self.speculative_widths:
             raise ValueError("fixed verification width must belong to the prepared catalog")
+
+    @property
+    def speculative_method(self) -> str:
+        """Proposal method prepared when `mtp` is set: "dflash2" or "dspark"."""
+        speculation = self.parameters.speculation
+        return "dflash2" if speculation is None or speculation.method is None else speculation.method
 
     @property
     def dspark(self):
