@@ -13,12 +13,12 @@ capacity join it unless ``language_model_only``.
 import contextlib
 import hashlib
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import torch
 
-from ignition.components.capacity import (batch_capacities, image_capacity, prefill_capacities, request_capacity,
+from ignition.components.capacity import (batch_capacities, prefill_capacities, request_capacity,
     serving_modes)
 from ignition.components.completion import CompletionOutputs, VECTOR_TOKENS_FIELD
 from hyperflare_recipes.components.paged_batch import BatchInputs, Metadata, PreparedBatch
@@ -53,21 +53,34 @@ CONTEXT = 1048576
 MAX_WIDTH = 16  # the DFlash2 drafter's block: 15 drafts and the pending token
 
 
+def _default_parameters():
+    from .recipe import RECIPE
+
+    return RECIPE.parameters
+
+
 @dataclass(frozen=True)
 class PreparationConfig(BasePreparationConfig):
-    # One rank runs no collectives; the shared policy fields ride along so every recipe reads the plan alike.
-    prompt_logprobs: bool = False
+    # One rank runs no collectives; the shared settings come from `parameters`, as every recipe reads the plan.
+    parameters: "MuseGlimmerParameters" = field(default_factory=_default_parameters)
     device: int = 0
     context: int = CONTEXT
     stream_overlap: bool = True
-    language_model_only: bool = True
-    image_concurrency: int | None = None
-    dflash: bool = False
     draft_snapshot: Path | None = None
-    speculative_widths: tuple[int, ...] = tuple(range(1, MAX_WIDTH + 1))
-    speculative_graph_budget: int = 64
+
+    @property
+    def native_dense_activations(self) -> bool:
+        return self.parameters.native_dense_activations.enabled
+
+    @property
+    def dflash(self) -> bool:
+        return self.parameters.speculation is not None
 
     def __post_init__(self):
+        from .recipe import MuseGlimmerParameters
+
+        if not isinstance(self.parameters, MuseGlimmerParameters):
+            raise TypeError("Muse Glimmer PreparationConfig requires MuseGlimmerParameters")
         if self.mtp_only and (not self.dflash
                 or max(self.speculative_widths, default=1) <= 1 or self.speculative_fixed_width == 1):
             raise ValueError("--mtp-only requires enabled learned speculation with positive draft depth")
@@ -86,10 +99,6 @@ class PreparationConfig(BasePreparationConfig):
             raise ValueError("snapshot budget must be positive and headroom nonnegative")
         if self.dflash and self.draft_snapshot is None:
             raise ValueError("Muse Glimmer DFlash requires a resolved draft checkpoint")
-        if type(self.language_model_only) is not bool:
-            raise TypeError("language_model_only must be a boolean")
-        object.__setattr__(self, "image_concurrency", None if self.language_model_only
-                           else image_capacity(self.max_active, self.image_concurrency))
         _ = self.speculative_round_shapes
 
     @property
