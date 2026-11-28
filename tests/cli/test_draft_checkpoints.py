@@ -86,13 +86,7 @@ def test_draft_preparation_selects_local_or_hub_snapshot(monkeypatch, tmp_path, 
     assert downloads == ([repository] if drafting and not embedded else [])
 
 
-def _dflash_plan(tmp_path, draft_model, *, speculation=True, name="muse_glimmer_nvfp4"):
-    configuration = Configuration(tmp_path / "config.toml", {}, exists=True)
-    recipe = next(recipe for recipe in recipes() if recipe.name == name)
-    gpus = (planning.Gpu(0, "Blackwell", "GPU-0", 256 << 30, 250 << 30, (12, 0)),)
-    return recipe, derive(configuration, ResolvedModel(recipe, recipe.checkpoints[0]), Host(gpus, None), gpus="0",
-                          concurrency=Setting(4, "test"), speculation=recipe.speculation if speculation else None,
-                          draft_model=draft_model)
+GPU = planning.Gpu(0, "Blackwell", "GPU-0", 256 << 30, 250 << 30, (12, 0))
 
 
 def _draft_folder(tmp_path, *names):
@@ -103,82 +97,37 @@ def _draft_folder(tmp_path, *names):
     return folder
 
 
-@pytest.mark.parametrize("name,field", [("muse_glimmer_nvfp4", "draft_snapshot")])
-def test_a_draft_folder_replaces_the_pinned_download(monkeypatch, tmp_path, name, field):
-    import huggingface_hub
+def _planner(tmp_path, name, alias=None):
+    """Plan `name`'s checkpoint with a proposal method, an optional draft folder, and other parameter changes."""
+    recipe = next(recipe for recipe in recipes() if recipe.name == name)
+    checkpoint = next(checkpoint for checkpoint in recipe.checkpoints if alias in (None, checkpoint.alias))
+    configuration = Configuration(tmp_path / "config.toml", {}, exists=True)
 
-    monkeypatch.setenv("HOME", str(tmp_path))
-    folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
-    recipe, plan = _dflash_plan(tmp_path, folder, name=name)
-    assert plan.draft_model == folder
+    def plan(method=None, folder=None, *, speculation=True, drafts=None, **changes):
+        params = recipe.parameters
+        if method is not None:
+            params = replace(params, speculation=replace(params.speculation, method=method))
+        if drafts is not None:
+            params = replace(params, speculation=replace(params.speculation, draft_tokens=drafts))
+        if folder is not None:
+            params = replace(params, draft_model=replace(params.draft_model, folder=folder))
+        params = replace(params, **changes)
+        if not speculation:
+            params = params.without_speculation()
+        return derive(configuration, ResolvedModel(recipe, checkpoint), Host((GPU,), None), gpus="0", parameters=params)
 
-    def download(*args, **options):
-        raise AssertionError("a draft folder must not be downloaded")
+    return recipe, plan
 
-    monkeypatch.setattr(huggingface_hub, "snapshot_download", download)
+
+def _stub_bootstrap(monkeypatch, name, *entry_points):
     prepare = lambda snapshot, config, **options: config
     monkeypatch.setitem(sys.modules, f"hyperflare_recipes.recipes.{name}.bootstrap", SimpleNamespace(
-        PreparationConfig=lambda **options: SimpleNamespace(**options), prepare_model=prepare, prepare=prepare))
-    config = recipe.prepare(tmp_path / "target", plan, compile_forwards=True, kernel_cache=None, progress=None)
-    assert getattr(config, field) == folder
+        PreparationConfig=lambda **options: SimpleNamespace(**options), **dict.fromkeys(entry_points, prepare)))
 
 
-@pytest.mark.parametrize("name,files,speculation,message", [
-    ("qwen38", ("config.json", "model.safetensors"), True, "qwen3.8-flash loads no external draft"),
-    ("muse_glimmer_nvfp4", ("config.json",), True, "lacks model.safetensors"),
-    ("muse_glimmer_nvfp4", ("config.json", "model.safetensors"), False, "requires speculation"),
-])
-def test_a_draft_folder_is_validated(monkeypatch, tmp_path, name, files, speculation, message):
-    from ignition.errors import UsageError
-
-    monkeypatch.setenv("HOME", str(tmp_path))
-    with pytest.raises(UsageError, match=message):
-        _dflash_plan(tmp_path, _draft_folder(tmp_path, *files), speculation=speculation, name=name)
-
-
-def test_recipe_and_draft_model_are_export_flags():
-    from pathlib import Path
-
-    from ignition.cli import _parser
-
-    args = _parser().parse_args(["export", "/ckpt", "--recipe", "qwen38", "--draft-model", "/draft"])
-    assert args.recipe_name == "qwen38" and args.draft_model == Path("/draft")
-    with pytest.raises(SystemExit):
-        _parser().parse_args(["debug-serve", "/ckpt", "--recipe", "qwen38"])
-
-
-def test_multi_host_export_rejects_a_draft_folder(monkeypatch, tmp_path):
-    from ignition.cli import _parser
-    from ignition.cli.serve import export
-    from ignition.errors import UsageError
-
-    monkeypatch.setenv("HOME", str(tmp_path))
-    args = _parser().parse_args(["export", str(tmp_path), "--ranks", "2", "--draft-model", str(tmp_path)])
-    with pytest.raises(UsageError, match="--draft-model applies to single-host export"):
-        export(args)
-
-
-def test_qwen38_dflash2_loads_a_draft_folder_or_the_pinned_download(monkeypatch, tmp_path):
-    """qwen38 reads `--draft-model` only for DFlash2 proposals; its MTP module is part of the target."""
-    from dataclasses import replace
-
+def _record_downloads(monkeypatch, pinned):
     import huggingface_hub
 
-    from ignition.errors import UsageError
-    from hyperflare_recipes.recipes.qwen38 import draft_config
-
-    monkeypatch.setenv("HOME", str(tmp_path))
-    folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
-    configuration = Configuration(tmp_path / "config.toml", {}, exists=True)
-    recipe = next(recipe for recipe in recipes() if recipe.name == "qwen38")
-    model = ResolvedModel(recipe, recipe.checkpoints[0])
-    host = Host((planning.Gpu(0, "Blackwell", "GPU-0", 256 << 30, 250 << 30, (12, 0)),), None)
-
-    def plan(method, draft_model):
-        return derive(configuration, model, host, gpus="0", concurrency=Setting(4, "test"),
-                      speculation=replace(recipe.speculation, method=method), draft_model=draft_model)
-
-    pinned = tmp_path / "pinned"
     downloads = []
 
     def download(repository, **options):
@@ -186,43 +135,83 @@ def test_qwen38_dflash2_loads_a_draft_folder_or_the_pinned_download(monkeypatch,
         return str(pinned)
 
     monkeypatch.setattr(huggingface_hub, "snapshot_download", download)
-    prepare = lambda snapshot, config, **options: config
-    monkeypatch.setitem(sys.modules, "hyperflare_recipes.recipes.qwen38.bootstrap", SimpleNamespace(
-        PreparationConfig=lambda **options: SimpleNamespace(**options), prepare_model=prepare, prepare_rank=prepare))
+    return downloads
+
+
+def test_qwen38_dflash2_loads_a_draft_folder_or_the_pinned_download(monkeypatch, tmp_path):
+    """qwen38 reads `--draft-model` only for DFlash2 proposals; its MTP module is part of the target."""
+    from ignition.errors import UsageError
+    from hyperflare_recipes.recipes.qwen38 import draft_config
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
+    recipe, plan = _planner(tmp_path, "qwen38")
+    downloads = _record_downloads(monkeypatch, tmp_path / "pinned")
+    _stub_bootstrap(monkeypatch, "qwen38", "prepare_model", "prepare_rank")
 
     def prepared(plan):
         return recipe.prepare(tmp_path / "target", plan, compile_forwards=True, kernel_cache=None, progress=None)
 
     assert prepared(plan("dflash2", folder)).draft_snapshot == folder and not downloads
-    assert prepared(plan("dflash2", None)).draft_snapshot == pinned
+    assert prepared(plan("dflash2")).draft_snapshot == tmp_path / "pinned"
     assert downloads == [(draft_config.REPOSITORY, draft_config.REVISION, ("config.json", "model.safetensors"))]
-    with pytest.raises(UsageError, match="qwen3.8-flash loads no external draft"):
+    with pytest.raises(UsageError, match="qwen3.8-flash loads no external draft with --speculative-method mtp"):
         plan("mtp", folder)
+    with pytest.raises(UsageError, match="--draft-model requires speculation"):
+        plan("dflash2", folder, speculation=False)
+    with pytest.raises(UsageError, match="--draft-model applies to single-host export"):
+        plan("dflash2", folder, multi_host=True)
     (folder / "model.safetensors").unlink()
     with pytest.raises(UsageError, match="lacks model.safetensors"):
         plan("dflash2", folder)
 
 
+def test_a_draft_folder_is_recorded_by_name_without_its_host_path(tmp_path):
+    from ignition.parameters import ParameterContext
+
+    folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
+    recipe, plan = _planner(tmp_path, "qwen38")
+    prepared = plan("dflash2", folder)
+    context = ParameterContext(recipe=recipe, checkpoint=prepared.checkpoint, root=prepared.parameters,
+                               defaults=recipe.parameters)
+    arguments = prepared.parameters.reproduction_args(context)
+    assert arguments[arguments.index("--draft-model") + 1] == "draft"
+    assert not any(str(tmp_path) in argument for argument in arguments)
+    assert prepared.parameters.to_dict()["draft_model"] == "draft"
+    assert plan("dflash2").parameters.to_dict()["draft_model"] is None
+
+
+def test_a_checkpoint_directory_with_recipe_parses_and_lists_the_draft_folder(monkeypatch, tmp_path, capsys):
+    """`--recipe` selects the recipe whose parameters a directory's parser and help carry."""
+    import json
+    from pathlib import Path
+
+    from ignition.cli import parse_args
+    from ignition.errors import UsageError
+    from hyperflare_recipes.recipes.qwen38.checkpoint_schema import ARCHITECTURE
+
+    directory = tmp_path / "flash"
+    directory.mkdir()
+    (directory / "config.json").write_text(json.dumps({"architectures": [ARCHITECTURE], "text_config": {}}))
+    (tmp_path / "config.toml").write_text("")
+    monkeypatch.chdir(tmp_path)
+    tokens = ["export", str(directory), "--recipe", "qwen38", "--config", "config.toml"]
+    args = parse_args([*tokens, "--draft-model", "draft", "--force-moe-decode-a16"], recipes=recipes())
+    assert args.recipe_name == "qwen38" and args.draft_model == Path("draft") and args.force_moe_decode_a16 is True
+    with pytest.raises(SystemExit):
+        parse_args([*tokens, "--help"], recipes=recipes())
+    listed = capsys.readouterr().out
+    assert "--draft-model" in listed and "--force-moe-decode-a16" in listed
+    with pytest.raises(UsageError, match="--draft-model is not supported by gemma-4-e2b"):
+        parse_args(["export", "gemma-4-e2b", "--draft-model", "draft", "--config", "config.toml"], recipes=recipes())
+
+
 def _dense_qwen(tmp_path, alias="daisyrose-27b"):
-    recipe = next(recipe for recipe in recipes() if recipe.name == "qwen38_dense")
-    checkpoint = next(checkpoint for checkpoint in recipe.checkpoints if checkpoint.alias == alias)
-    host = Host((planning.Gpu(0, "Blackwell", "GPU-0", 256 << 30, 250 << 30, (12, 0)),), None)
-    configuration = Configuration(tmp_path / "config.toml", {}, exists=True)
-
-    def plan(method, draft_model=None, **changes):
-        from dataclasses import replace
-
-        speculation = replace(recipe.speculation, method=method, **changes)
-        return derive(configuration, ResolvedModel(recipe, checkpoint), host, gpus="0",
-                      concurrency=Setting(4, "test"), speculation=speculation, draft_model=draft_model)
-
-    return recipe, plan
+    return _planner(tmp_path, "qwen38_dense", alias)
 
 
 def test_dense_qwen_loads_the_draft_its_method_pins_or_a_dspark_draft_folder(monkeypatch, tmp_path):
     """DSpark reads `--draft-model` or its pinned download; DFlash2 downloads its own pin and accepts no folder."""
-    import huggingface_hub
-
     from ignition.errors import UsageError
     from hyperflare_recipes.recipes.qwen38_dense import draft_config, dspark_config
 
@@ -230,41 +219,30 @@ def test_dense_qwen_loads_the_draft_its_method_pins_or_a_dspark_draft_folder(mon
     folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
     recipe, plan = _dense_qwen(tmp_path)
     pinned = tmp_path / "pinned"
-    downloads = []
-
-    def download(repository, **options):
-        downloads.append((repository, options["revision"], options["allow_patterns"]))
-        return str(pinned)
-
-    monkeypatch.setattr(huggingface_hub, "snapshot_download", download)
-    monkeypatch.setitem(sys.modules, "hyperflare_recipes.recipes.qwen38_dense.bootstrap", SimpleNamespace(
-        PreparationConfig=lambda **options: SimpleNamespace(**options),
-        prepare=lambda snapshot, config, **options: config))
+    downloads = _record_downloads(monkeypatch, pinned)
+    _stub_bootstrap(monkeypatch, "qwen38_dense", "prepare")
 
     def prepared(plan):
         return recipe.prepare(tmp_path / "target", plan, compile_forwards=True, kernel_cache=None, progress=None)
 
     files = ("config.json", "model.safetensors")
     from_folder = prepared(plan("dspark", folder))
-    assert from_folder.draft_snapshot == folder and from_folder.speculative_method == "dspark" and not downloads
+    assert from_folder.draft_snapshot == folder and not downloads
+    assert from_folder.parameters.speculation.method == "dspark"
     assert prepared(plan("dspark")).draft_snapshot == pinned
-    assert downloads == [("RadixArk/Qwen3.8-27B-DSpark", "b9a5dbdf03bc999c6c73c426b19c2d9041cea393", files)]
-    assert downloads[0][:2] == (dspark_config.REPOSITORY, dspark_config.REVISION)
+    assert downloads == [(dspark_config.REPOSITORY, dspark_config.REVISION, files)]
     default = prepared(plan("dflash2"))
-    assert default.draft_snapshot == pinned and default.speculative_method == "dflash2"
+    assert default.draft_snapshot == pinned and default.parameters.speculation.method == "dflash2"
     assert downloads[1] == (draft_config.REPOSITORY, draft_config.REVISION, files)
-    with pytest.raises(UsageError, match="daisyrose-27b loads no external draft"):
+    with pytest.raises(UsageError, match="daisyrose-27b loads no external draft with --speculative-method dflash2"):
         plan("dflash2", folder)
+    (folder / "model.safetensors").unlink()
     with pytest.raises(UsageError, match="lacks model.safetensors"):
-        (folder / "model.safetensors").unlink()
         plan("dspark", folder)
 
 
 def test_dense_qwen_dspark_costs_and_refusals(tmp_path):
-    from dataclasses import replace
-
     from ignition.errors import UsageError
-    from ignition.preparation.selection import BenchmarkSelection
 
     recipe, plan = _dense_qwen(tmp_path)
     dspark, dflash = plan("dspark"), plan("dflash2")
@@ -273,13 +251,34 @@ def test_dense_qwen_dspark_costs_and_refusals(tmp_path):
     assert (dflash.costs.state_row_bytes, dflash.costs.page_bytes) == (193_866_240, 4_194_304)
     assert dspark.costs.graph_bytes == dflash.costs.graph_bytes
     assert dflash.weights_bytes - dspark.weights_bytes == 3_953_666_560 - 3_714_705_920
-    assert recipe.draft_token_limit("dspark") == 7 and recipe.draft_token_limit("dflash2") == 15
-    with pytest.raises(UsageError, match="does not prepare this proposal head format with --speculative-method dspark"):
-        plan("dspark", draft_head_quantization="mxfp8")
-    with pytest.raises(UsageError, match="--draft-body-quantization mxfp8: .* does not prepare this draft body format"):
-        plan("dspark", draft_body_quantization="mxfp8")
-    study = BenchmarkSelection(batches=(1,), speculation_study=True)
-    with pytest.raises(UsageError, match="speculation studies require Qwen3.8-27B DFlash2"):
-        replace(dspark, benchmark_selection=study)
-    assert replace(dflash, benchmark_selection=study).benchmark_selection is study
-    assert plan("dflash2", draft_head_quantization="mxfp8").speculation.draft_head_quantization == "mxfp8"
+    assert recipe.speculative_methods["dspark"].label == "DSpark"
+    head = replace(recipe.parameters.draft_quantization, draft_head_quantization="mxfp8")
+    # DSpark proposes at most seven tokens and reads the target's vocabulary head; DFlash2 takes both settings.
+    with pytest.raises(UsageError, match="--mtp-draft-tokens must be 0 through 7 with --speculative-method dspark"):
+        plan("dspark", drafts=8)
+    with pytest.raises(UsageError, match="--draft-head-quantization: the DSpark draft uses the target's vocabulary head"):
+        plan("dspark", draft_quantization=head)
+    assert plan("dspark", drafts=7).parameters.speculation.draft_tokens == 7
+    assert plan("dflash2", drafts=15).parameters.speculation.draft_tokens == 15
+    assert plan("dflash2", draft_quantization=head).parameters.draft_quantization.draft_head_quantization == "mxfp8"
+
+
+def test_muse_glimmer_loads_a_draft_folder_or_the_pinned_drafter(monkeypatch, tmp_path):
+    """Muse Glimmer's drafter declares no method name, so a folder replaces its default draft."""
+    from ignition.errors import UsageError
+    from hyperflare_recipes.recipes.muse_glimmer_nvfp4 import draft_config
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
+    recipe, plan = _planner(tmp_path, "muse_glimmer_nvfp4")
+    downloads = _record_downloads(monkeypatch, tmp_path / "pinned")
+    _stub_bootstrap(monkeypatch, "muse_glimmer_nvfp4", "prepare")
+
+    def prepared(plan):
+        return recipe.prepare(tmp_path / "target", plan, compile_forwards=True, kernel_cache=None, progress=None)
+
+    assert prepared(plan(folder=folder)).draft_snapshot == folder and not downloads
+    assert prepared(plan()).draft_snapshot == tmp_path / "pinned"
+    assert downloads == [(draft_config.REPOSITORY, draft_config.REVISION, ("config.json", "model.safetensors"))]
+    with pytest.raises(UsageError, match="--draft-model requires speculation"):
+        plan(folder=folder, speculation=False)
