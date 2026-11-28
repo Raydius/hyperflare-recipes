@@ -85,16 +85,22 @@ def test_dspark_stores_draft_history_in_ten_page_regions_and_no_ring(target):
 
 
 def test_dspark_preparation_refuses_more_than_seven_draft_tokens():
-    options = dict(draft_snapshot=Path("draft"), speculative_method="dspark", max_active=8)
-    accepted = PreparationConfig(speculative_widths=tuple(range(1, 9)), **options)
-    assert accepted.dspark and accepted.verification_width == 8
+    def config(method="dspark", drafts=7, head=None):
+        params = resolve("daisyrose-27b").recipe.parameters
+        params = replace(params, max_concurrency=8,
+                         speculation=replace(params.speculation, method=method, draft_tokens=drafts),
+                         draft_quantization=replace(params.draft_quantization, draft_head_quantization=head))
+        return PreparationConfig(parameters=params, draft_snapshot=Path("draft"))
+
+    accepted = config()
+    assert accepted.dspark and accepted.speculative_method == "dspark" and accepted.verification_width == 8
     with pytest.raises(ValueError, match="DSpark supports at most seven draft tokens"):
-        PreparationConfig(speculative_widths=tuple(range(1, 10)), **options)
+        config(drafts=8)
     with pytest.raises(ValueError, match="the DSpark draft uses the target's vocabulary head"):
-        PreparationConfig(speculative_widths=(1, 2), draft_head_quantization="mxfp8", **options)
+        config(drafts=1, head="mxfp8")
     with pytest.raises(ValueError, match="proposal method must be dflash2 or dspark"):
-        PreparationConfig(speculative_widths=(1, 2), **{**options, "speculative_method": "mtp"})
-    assert not PreparationConfig(draft_snapshot=Path("draft"), speculative_widths=tuple(range(1, 17))).dspark
+        config(method="mtp", drafts=1)
+    assert not config(method="dflash2", drafts=15).dspark
 
 
 def test_feature_capture_keeps_every_prefill_position_for_an_unwindowed_draft():

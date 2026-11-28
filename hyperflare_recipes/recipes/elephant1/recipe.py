@@ -3,11 +3,22 @@
 
 """Single-GPU text-only Elephant-1 preparation for calibrated decision reads."""
 
+from dataclasses import dataclass
 from types import MappingProxyType
 
 from ignition.declaration import Checkpoint, RankCosts, RankUsage, Recipe, SamplingDefaults
+from ignition.parameters import RecipeParameters
+
+from hyperflare_recipes.parameters import NativeDenseActivationsParameters
 
 from .config import MODEL_ID, PAGE_TOKENS, REVISION, TRAINED_CONTEXT
+
+
+@dataclass(frozen=True)
+class Elephant1Parameters(RecipeParameters):
+    """Preparation parameters for Elephant-1."""
+
+    native_dense_activations: NativeDenseActivationsParameters = NativeDenseActivationsParameters()
 
 
 def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_graphs=False,
@@ -22,7 +33,7 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
         raise ValueError("Elephant-1 has no benchmark selection; it serves single-position decisions")
     from ignition.preparation.bootstrap import common_preparation_kwargs
 
-    config = PreparationConfig(prompt_logprobs=plan.prompt_logprobs,
+    config = PreparationConfig(
         **common_preparation_kwargs(plan, compile_forwards=compile_forwards, kernel_cache=kernel_cache,
                                     retain_graphs=retain_graphs))
     return prepare_model(snapshot, config, progress=progress, core_storage=core_storage)
@@ -41,9 +52,9 @@ RECIPE = Recipe(
         # Text tensors only: 6.92B body parameters at NVFP4 W4A16, the BF16 embedding and vocabulary head.
         device_bytes=7_963_437_024),
     ),
-    context=TRAINED_CONTEXT, page_tokens=PAGE_TOKENS, concurrency=2, max_concurrency=4,
+    context=TRAINED_CONTEXT, page_tokens=PAGE_TOKENS,
     # A block of the trained mask prefills whole, and a prefix block can fill the context.
-    max_draft_tokens=0, prefill_chunk=TRAINED_CONTEXT, language_model_only=True,
+    parameters=Elephant1Parameters(max_concurrency=2, max_concurrency_limit=4, prefill_chunk=TRAINED_CONTEXT),
     # Continuation and KV geometry, and the graph allowance. At the full context with the KV cache capped at
     # the concurrency, the serving process held 10,428 MiB at concurrency 2 and 11,596 MiB at concurrency 4 on
     # an RTX 5060 Ti; each request adds one state row and 128 KV pages.
