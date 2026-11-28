@@ -88,8 +88,8 @@ class ModelConfig:
                 or text["linear_num_value_heads"] % text["linear_num_key_heads"]):
             raise ValueError("Qwen query and value head counts must divide their key head counts")
         rope = text.get("rope_parameters", {})
-        if rope.get("rope_type") != "default" or rope.get("partial_rotary_factor") != .25:
-            raise ValueError("Qwen dense preparation requires default partial rotary embeddings")
+        if rope.get("rope_type") not in ("default", "yarn") or rope.get("partial_rotary_factor") != .25:
+            raise ValueError("Qwen dense preparation requires default or YaRN partial rotary embeddings")
         if not 0 < float(rope.get("rope_theta", 0)) or not 0 < float(text.get("rms_norm_eps", 0)):
             raise ValueError("Qwen rotary frequency base and normalization epsilon must be positive")
         vision_config = raw.get("vision_config")
