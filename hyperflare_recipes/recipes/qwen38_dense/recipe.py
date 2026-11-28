@@ -24,8 +24,11 @@ from ignition.parameters import (
 from ignition.preparation.bootstrap import common_preparation_kwargs
 
 _DRAFT_FILES = ("config.json", "model.safetensors")
+# Draft positions the DSpark block proposes per round.
+_DSPARK_DRAFT_TOKENS = 7
 
 from hyperflare_recipes.parameters import (
+    DraftModelParameters,
     DraftQuantizationParameters,
     NativeDenseActivationsParameters,
     OnlineMXFP8Parameters,
@@ -53,6 +56,7 @@ class Qwen38DenseParameters(RecipeParameters):
         draft_head_choices=("mxfp8", "nvfp4"),
     )
     packed_prefill: PackedPrefillParameters = PackedPrefillParameters()
+    draft_model: DraftModelParameters = DraftModelParameters(files=_DRAFT_FILES, methods=("dspark",))
 
     def validate(self, context: ParameterContext) -> None:
         super().validate(context)
@@ -61,6 +65,14 @@ class Qwen38DenseParameters(RecipeParameters):
                 "--mixed-prefill on qwen38_dense requires --no-speculation;"
                 " DFlash2 requires separate prefill and verification graphs"
             )
+        speculation = self.speculation
+        if speculation is None or speculation.method != "dspark":
+            return
+        # The DSpark draft's noncausal block proposes seven positions and reads the target's vocabulary head.
+        if speculation.draft_tokens > _DSPARK_DRAFT_TOKENS:
+            raise UsageError(f"--mtp-draft-tokens must be 0 through {_DSPARK_DRAFT_TOKENS} with --speculative-method dspark")
+        if self.draft_quantization.draft_head_quantization is not None:
+            raise UsageError("--draft-head-quantization: the DSpark draft uses the target's vocabulary head")
 
 
 def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_graphs=False,
@@ -70,11 +82,11 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
     if plan.world_size != 1 or ranks is not None:
         raise ValueError("Qwen dense preparation supports one local GPU")
     speculation = plan.speculation
-    draft_snapshot, method = None, "dflash2"
+    draft_snapshot = None
     if speculation is not None:
         method = speculation.method or RECIPE.speculation.method
         # A `--draft-model` folder replaces the DSpark download; the DFlash2 draft always comes from its pin.
-        draft = plan.draft_model if method == "dspark" else None
+        draft = plan.parameters.draft_model.folder if method == "dspark" else None
         if draft is None:
             from huggingface_hub import snapshot_download
             if method == "dspark":
@@ -101,7 +113,6 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
         **kwargs,
         benchmark_selection=selection,
         draft_snapshot=draft_snapshot,
-        speculative_method=method,
     )
     return prepare_model(snapshot, config, progress=progress, core_storage=core_storage)
 
@@ -183,11 +194,9 @@ RECIPE = Recipe(
     # DSpark keeps draft history in ten FP8 page regions beside the target's and no ring in the state row;
     # the row holds eight verification positions. The draft loads every tensor but its confidence head.
     # Image slots cost what they cost with the DFlash2 draft: the vision storage and a row 256 bytes larger.
-    # The draft uses the target's vocabulary head, so it prepares no draft head format.
     speculative_methods=MappingProxyType({"dspark": SpeculativeMethod(
         ranks=MappingProxyType({1: RankCosts(166_340_864, 5_505_024, 4 << 30,
             vision_bytes=VISION_BYTES, vision_slot_bytes=VISION_SLOT_BYTES,
             image_state_row_bytes=166_341_120)}),
-        draft_bytes=3_714_705_920, draft_files=_DRAFT_FILES, max_draft_tokens=7,
-        draft_head_quantizations=())}),
+        draft_bytes=3_714_705_920, label="DSpark")}),
 )
