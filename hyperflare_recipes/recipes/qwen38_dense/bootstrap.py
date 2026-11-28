@@ -46,6 +46,8 @@ from ignition.preparation.tuning_replicas import TuningReplica
 from ignition.progress import phase
 
 from ignition.components.vision_state import PrefillVisionInputs, VisionState
+from hyperflare_recipes.recipes.qwen38.checkpoint import serving_context
+from hyperflare_recipes.recipes.qwen38.checkpoint_schema import MAX_SCALED_CONTEXT
 from hyperflare_recipes.recipes.qwen38.vision import PreparedVision, VisionMetadata, VisionScratch
 
 from .config import PAGE_TOKENS
@@ -138,8 +140,8 @@ class PreparationConfig(BasePreparationConfig):
             if (not selection.prefill_chunk and self.speculative_token_capacity is not None
                     and selection.max_batch * selection.width > self.speculative_token_capacity):
                 raise ValueError("benchmark shapes exceed the speculative token capacity")
-        if not PAGE_TOKENS <= self.context <= 262144 or self.context % PAGE_TOKENS:
-            raise ValueError("Qwen dense context must be 128-aligned in [128,262144]")
+        if not PAGE_TOKENS <= self.context <= MAX_SCALED_CONTEXT or self.context % PAGE_TOKENS:
+            raise ValueError(f"Qwen dense context must be 128-aligned in [128,{MAX_SCALED_CONTEXT}]")
         if not 128 <= self.prefill_chunk_size <= self.context or self.prefill_chunk_size % 128:
             raise ValueError("Qwen dense prefill chunk must be 128-aligned and fit the context")
         if self.snapshot_budget_bytes <= 0 or self.headroom_bytes < 0:
@@ -275,6 +277,10 @@ def prepare(snapshot, config, *, progress=None, core_storage):
         draft_snapshot=config.draft_snapshot, online_mxfp8=config.online_mxfp8,
         draft_head_quantization=config.draft_head_quantization, speculative_method=config.speculative_method,
         vision=config.image_concurrency > 0)
+    ceiling = serving_context(weights.config.text)
+    if config.context > ceiling:
+        raise ValueError(f"context {config.context:,} exceeds the {ceiling:,} tokens the checkpoint's rotary"
+                         " configuration serves")
     release_unused()
     study_widths = (() if config.benchmark_selection is None
                     else config.benchmark_selection.selected_study_widths)

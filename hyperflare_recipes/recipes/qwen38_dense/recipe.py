@@ -26,6 +26,9 @@ _DRAFT_FILES = ("config.json", "model.safetensors")
 # Draft positions the DSpark block proposes per round.
 _DSPARK_DRAFT_TOKENS = 7
 
+# A dense checkpoint's rotary geometry equals Qwen3.8 Flash Next's, so its directory takes that recipe's
+# config-driven YaRN context and the checkpoint type that carries the validated rotary parameters.
+from hyperflare_recipes.recipes.qwen38.recipe import Qwen38Checkpoint, inspect_replacement
 from hyperflare_recipes.parameters import (
     DraftModelParameters,
     DraftQuantizationParameters,
@@ -54,6 +57,13 @@ class Qwen38DenseParameters(RecipeParameters):
         draft_head_choices=("mxfp8", "nvfp4"),
     )
     draft_model: DraftModelParameters = DraftModelParameters(files=_DRAFT_FILES, methods=("dspark",))
+
+    def to_dict(self, context: ParameterContext | None = None) -> dict:
+        result = super().to_dict(context)
+        checkpoint = None if context is None else context.checkpoint
+        if isinstance(checkpoint, Qwen38Checkpoint) and checkpoint.rope_parameters is not None:
+            result["rope_parameters"] = dict(checkpoint.rope_parameters)
+        return result
 
     def validate(self, context: ParameterContext) -> None:
         super().validate(context)
@@ -118,6 +128,7 @@ RECIPE = Recipe(
     served_model_name="Qwen3.8-27B",
     prepare=prepare,
     usage=usage,
+    inspect_replacement=inspect_replacement,
     # Thinking defaults; bounds span thinking/instruct presets: https://huggingface.co/Qwen/Qwen3.8-27B#best-practices.
     sampling_defaults=SamplingDefaults(
         temperature=1., top_p=.95, top_k=20, min_p=0.,
