@@ -35,6 +35,7 @@ from ignition.parameters import (
 from ignition.preparation.bootstrap import common_preparation_kwargs
 
 from hyperflare_recipes.parameters import (
+    DraftModelParameters,
     DraftQuantizationParameters,
     NativeDenseActivationsParameters,
     OnlineMXFP8Parameters,
@@ -93,6 +94,7 @@ class Qwen38Parameters(RecipeParameters):
         offloaded_expert_bytes=67_947_724_800,
         default_predictor_model="qwen38",
     )
+    draft_model: DraftModelParameters = DraftModelParameters(files=_DRAFT_FILES, methods=("dflash2",))
     force_moe_decode_a16: bool = param(
         False,
         flag="--force-moe-decode-a16",
@@ -205,7 +207,7 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
     speculation = plan.speculation
     draft_snapshot = None
     if speculation is not None and speculation.method == "dflash2":
-        draft = plan.draft_model
+        draft = plan.parameters.draft_model.folder
         if draft is None:
             from huggingface_hub import snapshot_download
             spec = draft_spec(geometry)
@@ -341,8 +343,7 @@ RECIPE = Recipe(
             1: _costs(142_821_120, 69_632, _GRAPH_BYTES[1] + (1 << 30), speculating=False),
             2: _costs(71_632_640, 36_864, _GRAPH_BYTES[2] + (1 << 30), speculating=False),
             4: _costs(36_235_008, 36_864, _GRAPH_BYTES[4] + (1 << 30), speculating=False),
-        }), draft_bytes=draft_spec(QWEN38_GEOMETRY).weight_bytes, label="DFlash2", mixed_prefill=False,
-            draft_files=_DRAFT_FILES),
+        }), draft_bytes=draft_spec(QWEN38_GEOMETRY).weight_bytes, label="DFlash2", mixed_prefill=False),
     }),
     max_images=4,
     image_bytes=32 << 20,

@@ -3,10 +3,27 @@
 
 """Muse Glimmer 30B single-GPU NVFP4 text preparation with the z-lab DFlash2 drafter."""
 
+from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from ignition.declaration import Checkpoint, RankCosts, RankUsage, Recipe, SamplingDefaults, Speculation
+from ignition.declaration import Checkpoint, RankCosts, RankUsage, Recipe, SamplingDefaults
+from ignition.parameters import PromptLogprobsParameters, RecipeParameters, SpeculationParameters, VisionParameters
+from ignition.preparation.bootstrap import common_preparation_kwargs
+
+from hyperflare_recipes.parameters import DraftModelParameters, NativeDenseActivationsParameters
+
+# The z-lab DFlash2 drafter's files: the pinned download's, or a `--draft-model` folder's.
+_DRAFT_FILES = ("config.json", "model.safetensors")
+
+
+@dataclass(frozen=True)
+class MuseGlimmerParameters(RecipeParameters):
+    """Preparation parameters for Muse Glimmer 30B NVFP4."""
+
+    native_dense_activations: NativeDenseActivationsParameters = NativeDenseActivationsParameters()
+    # The drafter declares no proposal method name, so the folder replaces the recipe's default draft.
+    draft_model: DraftModelParameters = DraftModelParameters(files=_DRAFT_FILES, methods=(None,))
 
 
 def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_graphs=False,
@@ -15,28 +32,21 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
 
     if ranks is not None or plan.world_size != 1:
         raise ValueError("Muse Glimmer preparation runs on exactly one GPU")
-    drafting = {}
+    draft_snapshot = None
     if plan.speculation is not None:
         # An external draft folder (`ignition export --draft-model`) replaces the pinned DFlash2 drafter download.
-        draft = plan.draft_model
+        draft = plan.parameters.draft_model.folder
         if draft is None:
             from huggingface_hub import snapshot_download
             from .draft_config import REPOSITORY, REVISION
 
             draft = snapshot_download(REPOSITORY, revision=REVISION, cache_dir=plan.hub_cache,
-                                      allow_patterns=plan.recipe.draft_files)
-        drafting = dict(draft_snapshot=Path(draft),
-            speculative_widths=plan.speculation.widths,
-            speculative_fixed_width=plan.speculation.fixed_width,
-            speculative_token_capacity=plan.speculative_token_capacity,
-            speculative_graph_budget=plan.speculation.graph_budget or 64)
-    from ignition.preparation.bootstrap import common_preparation_kwargs
-
+                                      allow_patterns=_DRAFT_FILES)
+        draft_snapshot = Path(draft)
     config = PreparationConfig(
         **common_preparation_kwargs(plan, compile_forwards=compile_forwards, kernel_cache=kernel_cache,
                                     retain_graphs=retain_graphs),
-        prompt_logprobs=plan.prompt_logprobs, device=0, language_model_only=plan.language_model_only,
-        image_concurrency=plan.image_concurrency, dflash=plan.speculation is not None, **drafting)
+        device=0, draft_snapshot=draft_snapshot)
     return prepare_model(snapshot, config, progress=progress, core_storage=core_storage)
 
 
@@ -65,11 +75,17 @@ RECIPE = Recipe(name="muse_glimmer_nvfp4", served_model_name="Muse-Glimmer-30B",
     # Eight admitted requests by default and sixteen at `--max-concurrency 16` on one 96 GB RTX PRO 6000; 128 packed
     # target rows keep the full fifteen-draft depth through eight active requests (served acceptance puts 18% of
     # accepted drafts at depths 8-15) and seven at sixteen.
-    context=1048576, page_tokens=128, concurrency=8, max_concurrency=16, max_draft_tokens=15, prefill_chunk=4096,
-    # The packed round catalog is bounded by `graph_budget` (64 rounds: 17 + 18 + 16 + 13 across batches 8, 4, 2, 1 by
-    # default; 9 + 16 + 16 + 13 + 10 across 16, 8, 4, 2, 1 at the ceiling); the rebuild manifest requires it declared.
-    speculation=Speculation(draft_tokens=15, token_capacity=128, packed_verification=True, graph_budget=64),
-    max_images=4, image_bytes=32 << 20, language_model_only=True, draft_files=("config.json", "model.safetensors"),
+    context=1048576, page_tokens=128,
+    parameters=MuseGlimmerParameters(
+        max_concurrency=8, max_concurrency_limit=16, prefill_chunk=4096,
+        # The packed round catalog is bounded by `graph_budget` (64 rounds: 17 + 18 + 16 + 13 across batches 8, 4, 2,
+        # 1 by default; 9 + 16 + 16 + 13 + 10 across 16, 8, 4, 2, 1 at the ceiling); the manifest requires it declared.
+        speculation=SpeculationParameters(draft_tokens=15, max_draft_tokens=15, token_capacity=128,
+                                          packed_verification=True, graph_budget=64),
+        vision=VisionParameters(separable_encoder=True),
+        prompt_logprobs=PromptLogprobsParameters(),
+    ),
+    max_images=4, image_bytes=32 << 20,
     verification_rows=0,
     # 39 FP8 sliding rings of 2048 × 2 × 128 per key/value, 13 paged full layers at 128-token pages, and with
     # drafting five FP8 draft rings of 2048 × 8 × 128: `continuation_layout` / `page_bytes` at TP1.
