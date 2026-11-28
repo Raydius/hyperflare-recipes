@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any, ClassVar
 
 from ignition.errors import UsageError
@@ -457,3 +458,49 @@ class DraftQuantizationParameters(ParameterGroup):
         if self.markov_head_quantization is not None:
             parts.append(f"markov head {self.markov_head_quantization.upper()}")
         return [", ".join(parts)] if parts else []
+
+
+@dataclass(frozen=True)
+class DraftModelParameters(ParameterGroup):
+    """A local folder holding a recipe's external draft model, loaded in place of its pinned download.
+
+    The recipe declares the files the folder must hold and the proposal methods whose draft it replaces.
+    """
+
+    default_group: ClassVar[str | None] = "speculative decoding"
+
+    folder: Path | None = param(
+        None,
+        flag="--draft-model",
+        metavar="DIR",
+        value_type=Path,
+        scope=ParameterScope.DEPLOYMENT,
+        help="external draft model folder holding the recipe's draft files, loaded instead of"
+             " downloading the recipe's pinned draft",
+    )
+    files: tuple[str, ...] = param((), cli=False, scope=ParameterScope.NONE, in_dict=False)
+    methods: tuple[str, ...] = param((), cli=False, scope=ParameterScope.NONE, in_dict=False)
+
+    def validate(self, context: ParameterContext) -> None:
+        super().validate(context)
+        if self.folder is None:
+            return
+        root = context.root
+        speculation = None if root is None else root.speculation
+        if speculation is None:
+            raise UsageError("--draft-model requires speculation; it cannot accompany --no-mtp")
+        if speculation.method not in self.methods:
+            raise UsageError(f"--draft-model: {context.alias} loads no external draft with"
+                             f" --speculative-method {speculation.method}")
+        if root.multi_host:
+            raise UsageError("--draft-model applies to single-host export; multi-host ranks load no external draft")
+        missing = [name for name in self.files if not (self.folder / name).is_file()]
+        if missing:
+            raise UsageError(f"--draft-model: {self.folder} lacks {', '.join(missing)}")
+
+    def reproduction_args(self, context: ParameterContext) -> list[str]:
+        # The folder's name only: a reproduction names no host-local path.
+        return [] if self.folder is None else ["--draft-model", Path(self.folder).name]
+
+    def to_dict(self, context: ParameterContext | None = None) -> dict[str, Any]:
+        return {"draft_model": None if self.folder is None else Path(self.folder).name}
