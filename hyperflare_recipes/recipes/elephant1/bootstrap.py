@@ -4,7 +4,7 @@
 """Prepare a single-GPU Elephant-1 text graph catalog with device-resident state."""
 
 import contextlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 import hashlib
 import json
@@ -22,6 +22,7 @@ from hyperflare_recipes.components.paged_maintenance import PreparedMaintenance
 from hyperflare_recipes.components.paged_resume import PreparedResume
 from ignition.components.sampling import AdmissionBuffers, DeviceRequestState
 from ignition.components.state_transfer import StateCommands
+from ignition.parameters import RecipeParameters
 from ignition.preparation.bootstrap import BasePreparationConfig
 from ignition.preparation.capture import capture_forwards
 from ignition.preparation.rebuild_manifest import declare_weights
@@ -47,14 +48,22 @@ from .pool import ContinuationPool, continuation_layout, page_bytes
 from .weights import ModelWeights
 
 
+def _default_parameters():
+    from .recipe import RECIPE
+
+    return RECIPE.parameters
+
+
 @dataclass(frozen=True)
 class PreparationConfig(BasePreparationConfig):
-    prompt_logprobs: bool = False
+    # The shared settings come from `parameters`: this recipe's concurrency and whole-context prefill chunk.
+    parameters: RecipeParameters = field(default_factory=_default_parameters)
     device: int = 0
-    # The shared settings, with this recipe's context, whole-context prefill chunk and concurrency.
     context: int = TRAINED_CONTEXT
-    prefill_chunk_size: int = TRAINED_CONTEXT
-    max_active: int = 2
+
+    @property
+    def native_dense_activations(self) -> bool:
+        return self.parameters.native_dense_activations.enabled
 
     def __post_init__(self):
         if not PAGE_TOKENS <= self.context <= TRAINED_CONTEXT or self.context % PAGE_TOKENS:
@@ -109,7 +118,7 @@ def prepare(snapshot, config, *, progress=None, core_storage):
         session = RecordedPreparationSession(
             compile_workers=config.compile_workers, autotune_effort=config.autotune_effort,
             tuning_replica=config.tuning_replica, lock_gpu_clocks=config.lock_gpu_clocks,
-            device=device, checkpoint=identity,
+            native_dense_activations=config.native_dense_activations, device=device, checkpoint=identity,
             workload_schema="elephant-1", numerical_policy="default", coordinator=coordinator,
             headroom_bytes=config.headroom_bytes, benchmark_storage=core_storage)
         session.__enter__()
