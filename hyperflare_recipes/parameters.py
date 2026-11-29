@@ -583,6 +583,7 @@ class DraftModelParameters(ParameterGroup):
     """
 
     default_group: ClassVar[str | None] = "speculative decoding"
+    manifest_prefix: ClassVar[str | None] = "draft_model"
 
     folder: Path | None = param(
         None,
@@ -616,6 +617,11 @@ class DraftModelParameters(ParameterGroup):
     def reproduction_args(self, context: ParameterContext) -> list[str]:
         # The folder's name only: a reproduction names no host-local path.
         return [] if self.folder is None else ["--draft-model", Path(self.folder).name]
+
+    def manifest_parameters(self, context: ParameterContext) -> list[tuple[str, ParameterScope, Any]]:
+        # The core's rebuild manifest holds plain values; it records the folder by name, as reproduction does.
+        return [(key, scope, Path(value).name if isinstance(value, Path) else value)
+                for key, scope, value in super().manifest_parameters(context)]
 
     def to_dict(self, context: ParameterContext | None = None) -> dict[str, Any]:
         return {"draft_model": None if self.folder is None else Path(self.folder).name}
