@@ -1,0 +1,113 @@
+{
+ "profile": "2026-11-28 Flare v0.4.1-r1 YaRN config",
+ "image": "local/flare-ignition:0.4.1-r1 (sha256:40374b1f)",
+ "core_commit": "5a0d213bb90f0120dcad0584ee14e750f8e0a77b",
+ "recipes_commit": "bc6323240972845fe855848b28dad125e6e190c7",
+ "package": "ckpt/gb202-tp1-202611290811",
+ "checkpoint": "huginnfork Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD-Abliterated v3 with the model card's YaRN rope_parameters (factor 4.0)",
+ "reproduction_args": [
+  "ignition",
+  "export",
+  "ckpt",
+  "--recipe",
+  "qwen38",
+  "--gpus",
+  "0",
+  "--max-concurrency",
+  "8",
+  "--prefill-chunk-size",
+  "4096",
+  "--speculative-method",
+  "dflash2",
+  "--mtp-draft-tokens",
+  "7",
+  "--no-mtp-adaptive-verification",
+  "--speculative-token-capacity",
+  "128",
+  "--image-concurrency",
+  "4",
+  "--online-mxfp8",
+  "--draft-head-quantization",
+  "mxfp8",
+  "--draft-model",
+  "flare-draft",
+  "--force-moe-decode-a16",
+  "--autotune-effort",
+  "default"
+ ],
+ "rows": [
+  {
+   "field": "export:--recipe",
+   "profile_value": "qwen38",
+   "manifest_key": "recipe",
+   "recorded": "qwen38",
+   "expected": "qwen38",
+   "passed": true
+  },
+  {
+   "field": "config:preparation.force_moe_decode_a16",
+   "profile_value": "true",
+   "manifest_key": "force_moe_decode_a16",
+   "recorded": true,
+   "expected": true,
+   "passed": true
+  },
+  {
+   "field": "config:defaults.speculative_method",
+   "profile_value": "dflash2",
+   "manifest_key": "speculation.method",
+   "recorded": "dflash2",
+   "expected": "dflash2",
+   "passed": true
+  },
+  {
+   "field": "export:--mtp-draft-tokens",
+   "profile_value": "7",
+   "manifest_key": "speculation.draft_tokens",
+   "recorded": 7,
+   "expected": 7,
+   "passed": true
+  },
+  {
+   "field": "export:--no-mtp-adaptive-verification",
+   "profile_value": "true",
+   "manifest_key": "speculation.adaptive",
+   "recorded": false,
+   "expected": false,
+   "passed": true
+  },
+  {
+   "field": "export:--draft-head-quantization",
+   "profile_value": "mxfp8",
+   "manifest_key": "speculation.draft_head_quantization",
+   "recorded": "mxfp8",
+   "expected": "mxfp8",
+   "passed": true
+  },
+  {
+   "field": "export:--online-mxfp8",
+   "profile_value": "true",
+   "manifest_key": "online_mxfp8",
+   "recorded": true,
+   "expected": true,
+   "passed": true
+  },
+  {
+   "field": "export:--draft-model",
+   "profile_value": "incoai/Qwen3.8-Flash-Next-DFlash2",
+   "manifest_key": "draft_model.folder",
+   "recorded": "flare-draft",
+   "expected": "flare-draft",
+   "passed": true
+  },
+  {
+   "field": "max_num_seqs",
+   "profile_value": "8",
+   "manifest_key": "max_concurrency",
+   "recorded": 8,
+   "expected": 8,
+   "passed": true
+  }
+ ],
+ "all_passed": true
+}

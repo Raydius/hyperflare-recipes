@@ -1,0 +1,76 @@
+{
+ "profile": "2026-11-28 Flare Muse Glimmer c16 - v0.4.1-r1",
+ "image": "local/flare-ignition:0.4.1-r1 (image id 40374b1f)",
+ "core_commit": "5a0d213bb90f0120dcad0584ee14e750f8e0a77b",
+ "recipes_commit": "bc6323240972845fe855848b28dad125e6e190c7",
+ "package": "ckpt/gb202-tp1-202611290956",
+ "reproduction_args": [
+  "ignition",
+  "export",
+  "ckpt",
+  "--recipe",
+  "muse_glimmer_nvfp4",
+  "--gpus",
+  "0",
+  "--max-concurrency",
+  "16",
+  "--prefill-chunk-size",
+  "4096",
+  "--mtp-draft-tokens",
+  "15",
+  "--speculative-token-capacity",
+  "128",
+  "--speculative-graph-budget",
+  "64",
+  "--image-concurrency",
+  "4",
+  "--prompt-logprobs",
+  "--draft-model",
+  "flare-draft",
+  "--autotune-effort",
+  "default"
+ ],
+ "rows": [
+  {
+   "field": "export:--recipe",
+   "profile_value": "muse_glimmer_nvfp4",
+   "manifest_key": "recipe",
+   "recorded": "muse_glimmer_nvfp4",
+   "expected": "muse_glimmer_nvfp4",
+   "passed": true
+  },
+  {
+   "field": "export:--prompt-logprobs",
+   "profile_value": "true",
+   "manifest_key": "prompt_logprobs",
+   "recorded": true,
+   "expected": true,
+   "passed": true
+  },
+  {
+   "field": "export:--mtp-draft-tokens",
+   "profile_value": "15",
+   "manifest_key": "speculation.draft_tokens",
+   "recorded": 15,
+   "expected": 15,
+   "passed": true
+  },
+  {
+   "field": "export:--draft-model",
+   "profile_value": "z-lab/Muse-Glimmer-30B-DFlash2",
+   "manifest_key": "draft_model.folder",
+   "recorded": "flare-draft",
+   "expected": "flare-draft",
+   "passed": true
+  },
+  {
+   "field": "max_num_seqs",
+   "profile_value": "16",
+   "manifest_key": "max_concurrency",
+   "recorded": 16,
+   "expected": 16,
+   "passed": true
+  }
+ ],
+ "all_passed": true
+}
