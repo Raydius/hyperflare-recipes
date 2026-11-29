@@ -1,0 +1,113 @@
+{
+  "cells": [
+    {
+      "case": "passkey-15008-0.1",
+      "task": "passkey",
+      "length": 1000000,
+      "depth": 0.1,
+      "passkey": "74100",
+      "prompt_tokens": 1009836,
+      "generated_tokens": 6,
+      "reply": "74100",
+      "passed": true,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 155.764928216,
+      "accepted_per_round": 2.201550387596899
+    },
+    {
+      "case": "passkey-15008-0.5",
+      "task": "passkey",
+      "length": 1000000,
+      "depth": 0.5,
+      "passkey": "99362",
+      "prompt_tokens": 1009836,
+      "generated_tokens": 6,
+      "reply": "99362",
+      "passed": true,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 96.96811363,
+      "accepted_per_round": 2.1456657730116175
+    },
+    {
+      "case": "passkey-15008-0.9",
+      "task": "passkey",
+      "length": 1000000,
+      "depth": 0.9,
+      "passkey": "44101",
+      "prompt_tokens": 1009836,
+      "generated_tokens": 6,
+      "reply": "44101",
+      "passed": true,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 127.221415945,
+      "accepted_per_round": 3.6395233366434954
+    },
+    {
+      "case": "passkey-3002-0.1",
+      "task": "passkey",
+      "length": 200000,
+      "depth": 0.1,
+      "passkey": "87822",
+      "prompt_tokens": 199962,
+      "generated_tokens": 6,
+      "reply": "87822",
+      "passed": true,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 13.068145483,
+      "accepted_per_round": 1.3333333333333333
+    },
+    {
+      "case": "passkey-3002-0.5",
+      "task": "passkey",
+      "length": 200000,
+      "depth": 0.5,
+      "passkey": "33385",
+      "prompt_tokens": 199962,
+      "generated_tokens": 6,
+      "reply": "33385",
+      "passed": true,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 13.073748982,
+      "accepted_per_round": 2.0
+    },
+    {
+      "case": "passkey-3002-0.9",
+      "task": "passkey",
+      "length": 200000,
+      "depth": 0.9,
+      "passkey": "15752",
+      "prompt_tokens": 199962,
+      "generated_tokens": 6,
+      "reply": "15752",
+      "passed": true,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 12.99673351,
+      "accepted_per_round": 0.75
+    }
+  ],
+  "grid": {
+    "1000000": {
+      "0.1": true,
+      "0.5": true,
+      "0.9": true
+    },
+    "200000": {
+      "0.1": true,
+      "0.5": true,
+      "0.9": true
+    }
+  },
+  "all_passed": true
+}
