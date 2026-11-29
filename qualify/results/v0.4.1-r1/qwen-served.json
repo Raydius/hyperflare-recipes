@@ -1,0 +1,210 @@
+{
+ "base_url": "http://127.0.0.1:8100",
+ "model": "Qwen3.6",
+ "measured_at": "2026-11-29T00:12:49-0800",
+ "checks": {
+  "factual": {
+   "content": "Canberra",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 180,
+    "completion_tokens": 169,
+    "total_tokens": 349,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 163
+    }
+   },
+   "seconds": 0.61,
+   "expected": "Canberra",
+   "passed": true
+  },
+  "three_turn_chat": {
+   "turns": [
+    {
+     "content": "OK",
+     "finish_reason": "stop",
+     "usage": {
+      "prompt_tokens": 182,
+      "completion_tokens": 42,
+      "total_tokens": 224,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 37
+      }
+     },
+     "seconds": 0.15,
+     "user": "My name is Ada and my favorite number is 41. Reply with OK.",
+     "expected": null,
+     "passed": true
+    },
+    {
+     "content": "42",
+     "finish_reason": "stop",
+     "usage": {
+      "prompt_tokens": 211,
+      "completion_tokens": 28,
+      "total_tokens": 239,
+      "prompt_tokens_details": {
+       "cached_tokens": 177
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 22
+      }
+     },
+     "seconds": 0.11,
+     "user": "What is my favorite number plus one? Answer with the number only.",
+     "expected": "42",
+     "passed": true
+    },
+    {
+     "content": "Ada",
+     "finish_reason": "stop",
+     "usage": {
+      "prompt_tokens": 238,
+      "completion_tokens": 35,
+      "total_tokens": 273,
+      "prompt_tokens_details": {
+       "cached_tokens": 206
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 30
+      }
+     },
+     "seconds": 0.17,
+     "user": "What is my name? Answer with the name only.",
+     "expected": "ada",
+     "passed": true
+    }
+   ],
+   "passed": true
+  },
+  "image": {
+   "content": "Red",
+   "finish_reason": "stop",
+   "usage": {
+    "prompt_tokens": 380,
+    "completion_tokens": 48,
+    "total_tokens": 428,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "multimodal_tokens": {
+      "image": 196
+     }
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 43
+    }
+   },
+   "seconds": 0.29,
+   "expected": "red",
+   "passed": true
+  },
+  "models": {
+   "listing": {
+    "id": "Qwen3.6",
+    "object": "model",
+    "created": 1795939938,
+    "owned_by": "local",
+    "root": "ckpt",
+    "parent": null,
+    "max_model_len": 1048576,
+    "permission": [
+     {
+      "id": "modelperm-1795939938-0",
+      "object": "model_permission",
+      "created": 1795939938,
+      "allow_create_engine": false,
+      "allow_sampling": true,
+      "allow_logprobs": true,
+      "allow_search_indices": false,
+      "allow_view": true,
+      "allow_fine_tuning": false,
+      "organization": "*",
+      "group": null,
+      "is_blocking": false
+     }
+    ],
+    "flare": {
+     "vocab_size": 248320,
+     "max_top_logprobs": 20,
+     "max_concurrency": 8,
+     "prefill_chunk_size": 4096,
+     "default_max_tokens": 1048576,
+     "sampling_defaults": {
+      "seed": 0,
+      "temperature": 1.0,
+      "top_p": 0.949999988079071,
+      "min_p": 0.0,
+      "repetition_penalty": 1.0,
+      "presence_penalty": 0.0,
+      "frequency_penalty": 0.0,
+      "top_k": 20
+     },
+     "thinking_token_budget": null,
+     "sampling_ranges": {
+      "temperature": {
+       "min": 0.699999988079071,
+       "max": 1.0
+      },
+      "top_k": null,
+      "top_p": {
+       "min": 0.800000011920929,
+       "max": 0.949999988079071
+      },
+      "min_p": null,
+      "repetition_penalty": null,
+      "presence_penalty": {
+       "min": 0.0,
+       "max": 2.0
+      },
+      "frequency_penalty": null
+     },
+     "max_images_per_prompt": 1048576,
+     "max_image_tokens_per_prompt": 1048576,
+     "image_feature_window_tokens": 16384,
+     "max_image_tokens_per_image": 4096,
+     "max_image_pixels": 67108864,
+     "max_image_bytes": 33554432,
+     "input_modalities": [
+      "text",
+      "image"
+     ],
+     "output_modalities": [
+      "text"
+     ]
+    }
+   },
+   "expectations": {
+    "max_model_len": {
+     "expected": 1048576,
+     "actual": 1048576,
+     "passed": true
+    },
+    "max_concurrency": {
+     "expected": 8,
+     "actual": 8,
+     "passed": true
+    },
+    "input_modalities": {
+     "expected": [
+      "text",
+      "image"
+     ],
+     "actual": [
+      "text",
+      "image"
+     ],
+     "passed": true
+    }
+   },
+   "differs_from_reference": {},
+   "passed": true
+  }
+ },
+ "all_passed": true
+}
