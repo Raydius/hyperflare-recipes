@@ -14,7 +14,7 @@ import pytest
 
 from ignition import planning
 from ignition.errors import UsageError
-from ignition.parameters import SpeculationParameters
+from ignition.parameters import PromptLogprobsParameters, SpeculationParameters
 from hyperflare_recipes.parameters import ExpertScaleCompressionParameters, StreamOverlapParameters
 from hyperflare_recipes.recipes import recipes, resolve
 
@@ -589,3 +589,23 @@ def test_elephant1_adapter_configures_a_text_decision_core(monkeypatch, tmp_path
     # One local GPU prepares the core; a rank group is refused before any weight loads.
     with pytest.raises(ValueError, match="one local GPU"):
         recipe.prepare(tmp_path, plan, compile_forwards=True, kernel_cache=None, progress=None, ranks=object())
+
+
+def test_elephant1_prepares_scored_prefill_only_when_asked(monkeypatch, tmp_path):
+    from ignition.cli import parse_args, preparation
+    from ignition.cli.config import Configuration
+
+    model = resolve("elephant-1-9b")
+    (tmp_path / "flare.toml").write_text("")
+    configuration = Configuration.load(tmp_path / "flare.toml")
+    for flags, enabled in (((), False), (("--prompt-logprobs",), True)):
+        args = parse_args(["export", "elephant-1-9b", *flags], recipes=recipes())
+        assert preparation.resolve_parameters(model, args, configuration).prompt_logprobs.enabled is enabled
+    seen = []
+    monkeypatch.setattr("hyperflare_recipes.recipes.elephant1.bootstrap.prepare",
+                        lambda snapshot, config, *, progress, core_storage: seen.append(config) or "prepared")
+    for enabled in (False, True):
+        plan = fitted(model, 1, concurrency=2, speculation=None, reserve_bytes=1 << 30)
+        plan = replace(plan, parameters=replace(plan.parameters, prompt_logprobs=PromptLogprobsParameters(enabled=enabled)))
+        model.recipe.prepare(tmp_path, plan, compile_forwards=True, kernel_cache=None, progress=None)
+        assert seen.pop().prompt_logprobs is enabled
