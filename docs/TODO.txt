@@ -496,6 +496,11 @@
     configuration, and `qualify/elephant1_decision_parity.py` has not compared a
     core of this base with the vendor runtime.
 
+[ ] Export an Elephant-1 core with `--prompt-logprobs` on 72498d4a. The
+    recipe declares `PromptLogprobsParameters`, and a CPU test shows the flag
+    reaches the bootstrap's `PromptScoring`; no core with scored prefill graphs
+    has been exported or served on this base.
+
 [ ] Test the dense Qwen DSpark paths that no test reaches. No test continues a
     request from a cached prefix or a resumed request and compares its draft
     pages. The served DaisyRose core exercised prefix reuse without asserting on
