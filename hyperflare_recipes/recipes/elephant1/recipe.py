@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from ignition.declaration import Checkpoint, RankCosts, RankUsage, Recipe, SamplingDefaults
-from ignition.parameters import RecipeParameters
+from ignition.parameters import PromptLogprobsParameters, RecipeParameters
 
 from hyperflare_recipes.parameters import NativeDenseActivationsParameters
 
@@ -54,7 +54,9 @@ RECIPE = Recipe(
     ),
     context=TRAINED_CONTEXT, page_tokens=PAGE_TOKENS,
     # A block of the trained mask prefills whole, and a prefix block can fill the context.
-    parameters=Elephant1Parameters(max_concurrency=2, max_concurrency_limit=4, prefill_chunk=TRAINED_CONTEXT),
+    # `--prompt-logprobs` captures the scored prefill graphs the bootstrap builds through `PromptScoring`.
+    parameters=Elephant1Parameters(max_concurrency=2, max_concurrency_limit=4, prefill_chunk=TRAINED_CONTEXT,
+                                   prompt_logprobs=PromptLogprobsParameters()),
     # Continuation and KV geometry, and the graph allowance. At the full context with the KV cache capped at
     # the concurrency, the serving process held 10,428 MiB at concurrency 2 and 11,596 MiB at concurrency 4 on
     # an RTX 5060 Ti; each request adds one state row and 128 KV pages.
