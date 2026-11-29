@@ -385,8 +385,8 @@
     layouts and not replaced by `flare inspect` figures. Loading a DFlash2 core
     exported before the DSpark method was declared is also unrun.
 
-[ ] Export and serve a DaisyRose DSpark core on upstream recipes 7d70e230 with
-    core c915b5f0. The DaisyRose aliases and the `dspark` method sit on upstream's
+[ ] Export and serve a DaisyRose DSpark core on upstream recipes 72498d4a with
+    core 9375d679. The DaisyRose alias and the `dspark` method sit on upstream's
     dense image input (`max_images=4`); declaration tests on CPU check that
     `device_bytes` excludes the vision tower and that the method's costs carry
     `vision_bytes`. No dense Qwen core with the `dspark` method, with or without
@@ -394,13 +394,16 @@
     when one has been exported, loaded by Helios, and has answered a text and an
     image request.
 
-[ ] Qualify the rope-scaled dense Qwen core past 262,144 tokens beyond passkey
-    retrieval. The served DaisyRose core retrieves a passkey from 319,795- and
+[ ] Export and qualify a dense Qwen YaRN core. `qwen38_dense` takes YaRN from
+    the checkpoint directory's `text_config.rope_parameters`, and its tables
+    match the Transformers reference on CPU and in the dense fused-rotation CUDA
+    test; no dense core from a YaRN checkpoint directory has been exported on
+    this base. The DaisyRose core served before this base, with the retired
+    frequency-only scaling, retrieved a passkey from 319,795- and
     1,009,836-token prompts; no task-quality measurement exists at those
-    lengths. The DSpark draft attends the whole request with unscaled rotary
-    frequencies whose YaRN configuration covers 262,144 positions; its
-    acceptance past that length is known only from the probe's short replies
-    (1.9 to 3.2 accepted drafts per round), not from long outputs.
+    lengths. The DSpark draft's own configuration declares YaRN over 8,192
+    positions; its acceptance past 262,144 tokens is known only from that
+    probe's short replies (1.9 to 3.2 accepted drafts per round).
 
 [ ] Decide whether to execute the Qwen3.8-27B DSpark confidence head. The head
     is validated for shape and not loaded; prefix selection uses completed
@@ -417,25 +420,19 @@
     `hyperflare_recipes.recipes.qwen38_dense.decoder.PreparedDecoder` with its
     own configuration, weights and pool, which declare no rope scaling, vision
     encoder or rotary offset region. An Elephant-1 core exported at concurrency
-    4 on upstream recipes 7d70e230, whose dense decoder fuses query and key
-    normalization, rotation and the cache write, returned finite option
-    log-probabilities for 158 rendered decision probes and picked the same
-    option as a core served before that decoder change on each. No test builds
-    the decoder with Elephant-1's configuration, and
-    `qualify/elephant1_decision_parity.py` has not compared a core of this base
-    with the vendor runtime.
+    4 on upstream recipes 7d70e230 returned finite option log-probabilities for
+    158 rendered decision probes and picked the same option as the core served
+    before on each; on 72498d4a a core returns finite probabilities for the
+    option letters of one decision prompt
+    (`qualify/results/v0.4.1-r1/elephant1-letters.json`), and the 158-probe
+    comparison has not run. No test builds the decoder with Elephant-1's
+    configuration, and `qualify/elephant1_decision_parity.py` has not compared a
+    core of this base with the vendor runtime.
 
-[ ] Test the dense Qwen DSpark and rope-scaling paths that no test reaches. No
-    test continues a request from a cached prefix or a resumed request and
-    compares its draft pages. For rope scaling, no test reaches the refusal of
-    scaling that does not extend the checkpoint's declared context in
-    `hyperflare_recipes/recipes/qwen38_dense/weights.py` or the frequency
-    selection in `hyperflare_recipes/recipes/qwen38_dense/decoder.py`, which
-    needs a GPU:
-    `test_scaled_target_frequencies_interpolate_only_the_slow_pairs` calls
-    `hyperflare_recipes.components.rotary.interpolated_frequencies` directly.
-    The served DaisyRose core exercises prefix reuse and the scaled decoder
-    without asserting on them.
+[ ] Test the dense Qwen DSpark paths that no test reaches. No test continues a
+    request from a cached prefix or a resumed request and compares its draft
+    pages. The served DaisyRose core exercised prefix reuse without asserting on
+    it.
 
 [ ] Decide what Elephant-1 does for an answer longer than one token. Decode
     after the question block is causal. A request readmitted after preemption
@@ -466,12 +463,13 @@
 
 [ ] Lock a FlashInfer revision whose Gated DeltaNet prefill and decode operators
     accept two value heads per key head. `uv.lock` names `Raydius/flashinfer`
-    675984cd, which requires three, so Elephant-1 preparation fails in an
+    d0301ec6, which requires three, so Elephant-1 preparation fails in an
     environment synchronized from the lock alone. The preparation image applies
     `flashinfer-gdn-head-ratio.patch` to the installed package; the patch
-    applies to 675984cd without offset. On that revision the patched operators
-    ran at Elephant-1's geometry (16 key heads, 32 value heads) in one export
-    and its served decision probes.
+    applies to d0301ec6 on all eight files. On that revision the patched
+    operators ran at Elephant-1's geometry (16 key heads, 32 value heads) in
+    its export and served option-letter check, and FlashInfer's Gated DeltaNet
+    tests pass with the patch on an RTX 5060 Ti.
     Remove this entry when the locked revision contains the change.
 
 [ ] Run the GPU checks of the shared changes the Elephant-1 recipe made to
@@ -516,18 +514,18 @@
     positions a history copy later replaces.
     `hyperflare_recipes/components/packed_speculation.py` applies the confidence
     head of `hyperflare_recipes/components/split_draft.py` to the draft
-    proposal; if that proposal precedes `substitute_copies`, prefix allocation
-    is biased for copies. Remove this entry when a test fixes the order or the
+    proposal; if that proposal precedes the shared round's copy substitution,
+    prefix allocation is biased for copies. Remove this entry when a test fixes the order or the
     confidence of a copied position.
 
-[ ] Qualify qwen3.8-flash-yarn4 long-context serving: measure the extended
+[ ] Qualify Flash Next YaRN long-context serving: measure the extended
     score-workspace chunking and graph bytes, and validate image requests and
     speculation past the native 262,144-token context against native-quality
-    baselines. Passkey retrieval is measured (`qualify/long_context_passkey.py`,
-    results in `qualify/results/yarn4-passkey/`): the `qwen3.8-flash-yarn4` MTP
-    core and the DFlash2 yarn4 core each pass 12 of 12 cells (200k, 320k, 520k
-    and 1,000k prompt tokens at needle depths 0.1, 0.5 and 0.9), and the native
-    262k MTP core passes its 3 of 3 cells at 200k.
+    baselines. Passkey retrieval is measured (`qualify/long_context_passkey.py`):
+    the served DFlash2 A16 core exported on this base from a YaRN checkpoint
+    directory passes 6 of 6 cells at 200k and 1,000k prompt tokens and needle
+    depths 0.1, 0.5 and 0.9 (`qualify/results/v0.4.1-r1/qwen-passkey/`), as
+    earlier cores did (`qualify/results/yarn4-passkey/`, `yarn-config/`).
 
 [ ] Retire the manual `_NATIVE_JITS` registrations in
     `hyperflare_recipes/components/moe_sm103.py` and
@@ -536,8 +534,10 @@
     those kernels into retention reclaim, which other kernels of this repository
     do not get.
 
-[ ] Run the fork's GPU and checkpoint tests on upstream recipes 7d70e230 with
-    core c915b5f0. In a CPU run of `pytest tests -q`, 22 cases of fork-added test
+[ ] Run the fork's GPU and checkpoint tests on upstream recipes 72498d4a with
+    core 9375d679. Only the `qwen38` and dense Qwen fused-rotation CUDA tests
+    have run on this base, on an RTX 5060 Ti. In a CPU run of `pytest tests -q` on
+    the previous base, 22 cases of fork-added test
     files skip: Muse Glimmer 11 (`tests/recipes/muse_glimmer_nvfp4/` attention,
     configuration, DFlash2, draft weights, reference and vision;
     `tests/frontend/test_muse_glimmer.py`), Elephant-1 block attention 1
@@ -547,9 +547,9 @@
     `test_qwen38_dense_dspark_cuda.py`,
     `tests/reference/test_qwen38_dense_dspark.py`) and the Qwen3.8 DFlash2
     reference 3 (`tests/reference/test_qwen38_dflash2.py`). The whole CPU run
-    skips 2,870 tests. None of the tools in `qualify/` that the fork adds
-    (`elephant1_*.py`, `dflash2_*.py`, `long_context_passkey.py`) has run on
-    this base; each needs a served core or a GPU.
+    skips 2,870 tests. Of the tools in `qualify/` that the fork adds, only
+    `long_context_passkey.py` has run on this base; `elephant1_*.py` and
+    `dflash2_*.py` each need a served core or a GPU.
 
 [ ] Make `tests/components/test_history_drafts.py` collectable in this
     repository alone. It imports `tests.components.completion_support`, which
@@ -570,7 +570,7 @@
     `PreparedParallelDraftRound`, whose constructor in
     `hyperflare_recipes/components/parallel_draft.py` declares no such
     parameter, so building a speculative round would raise `TypeError`. The
-    call is upstream's and is the same at upstream 7d70e230; the fork does not
+    call is upstream's and is the same at upstream 72498d4a; the fork does not
     change it. This is a reading of the source: no MiMo V2 preparation has run
     here. Remove this entry when a MiMo V2 core with speculation exports, or
     when upstream changes the call.
