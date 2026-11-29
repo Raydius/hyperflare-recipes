@@ -1,0 +1,64 @@
+{
+ "profile": "2026-11-28 Flare Elephant-1 mask c4 - v0.4.1-r1",
+ "image": "local/flare-ignition:0.4.1-r1 (image id 40374b1f)",
+ "core_commit": "5a0d213bb90f0120dcad0584ee14e750f8e0a77b",
+ "recipes_commit": "bc6323240972845fe855848b28dad125e6e190c7",
+ "package": "ckpt/gb202-tp1-202611291008",
+ "gpu": "GPU 0, RTX PRO 6000 Blackwell (the copy's --gpus row set to device=0 for this window)",
+ "recipe_recorded": "elephant1",
+ "max_concurrency_recorded": 4,
+ "reproduction_args": [
+  "ignition",
+  "export",
+  "ckpt",
+  "--recipe",
+  "elephant1",
+  "--gpus",
+  "0",
+  "--max-concurrency",
+  "4",
+  "--prefill-chunk-size",
+  "16384",
+  "--autotune-effort",
+  "default"
+ ],
+ "letters_check": {
+  "base_url": "http://127.0.0.1:8100",
+  "model": "Elephant-1",
+  "prompt": "Question: Which planet is known as the Red Planet?\nA. Venus\nB. Mars\nC. Jupiter\nD. Saturn\nAnswer:",
+  "letter_ids": {
+   "A": 32,
+   "B": 33,
+   "C": 34,
+   "D": 35,
+   " A": 357,
+   " B": 417,
+   " C": 351,
+   " D": 414
+  },
+  "logprobs": {
+   "A": -11.891189575195312,
+   "B": -5.7974395751953125,
+   "C": -11.922439575195312,
+   "D": -12.063064575195312,
+   " A": -6.5786895751953125,
+   " B": -0.0474395751953125,
+   " C": -6.5161895751953125,
+   " D": -6.5474395751953125
+  },
+  "probabilities": {
+   "A": 6.850495481808576e-06,
+   "B": 0.003035316504102849,
+   "C": 6.639727893598907e-06,
+   "D": 5.768695563447103e-06,
+   " A": 0.001389669159114271,
+   " B": 0.9536680966001392,
+   " C": 0.0014792951196061829,
+   " D": 0.0014337819935209709
+  },
+  "sampled": " B",
+  "seconds": 0.02,
+  "passed": true
+ },
+ "all_passed": true
+}
