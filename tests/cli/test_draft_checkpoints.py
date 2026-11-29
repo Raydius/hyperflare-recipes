@@ -305,6 +305,23 @@ def test_dense_qwen_dspark_costs_and_refusals(tmp_path):
     assert plan("dflash2", draft_quantization=head).parameters.draft_quantization.draft_head_quantization == "mxfp8"
 
 
+@pytest.mark.parametrize("name, method", [("qwen38", "dflash2"), ("muse_glimmer_nvfp4", None)])
+def test_the_rebuild_manifest_records_a_draft_folder_by_name(tmp_path, name, method):
+    """The export writes this manifest into the core; it holds plain values and no host-local path."""
+    from ignition.preparation import rebuild_manifest
+
+    folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
+    recipe, plan = _planner(tmp_path, name)
+    prepared = plan(method, folder)
+    manifest = rebuild_manifest.from_plan(ResolvedModel(recipe, prepared.checkpoint), prepared, compiled_forwards=True)
+    entries = {entry["key"]: entry for entry in manifest["parameters"]}
+    assert entries["draft_model.folder"]["value"] == {"string_value": "draft"}
+    assert str(tmp_path) not in str(manifest["parameters"])
+    assert "draft_model.folder" not in {
+        entry["key"] for entry in rebuild_manifest.from_plan(
+            ResolvedModel(recipe, prepared.checkpoint), plan(method), compiled_forwards=True)["parameters"]}
+
+
 def test_muse_glimmer_loads_a_draft_folder_or_the_pinned_drafter(monkeypatch, tmp_path):
     """Muse Glimmer's drafter declares no method name, so a folder replaces its default draft."""
     from ignition.errors import UsageError
