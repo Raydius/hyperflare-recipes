@@ -5,17 +5,17 @@ This fork carries local recipes and recipe changes on top of
 It is the recipes half of the Raydius Flare fork; the core half is
 [Raydius/flare-local-inference](https://github.com/Raydius/flare-local-inference).
 
-- **Base:** upstream recipes `7d70e230`, installed with upstream core
-  `c915b5f0`, which is 27 commits past core's `v0.3.2` tag; upstream has no
-  later tag. `main` mirrors upstream unchanged and `deploy` carries the fork's
+- **Base:** upstream recipes `72498d4a`, installed with upstream core
+  `9375d679`, which is 12 commits past core's `v0.4.1` tag; upstream has no
+  later tag. The release is `v0.4.1-r1`. `main` mirrors upstream unchanged and `deploy` carries the fork's
   commits.
 - **Core commit:** `pyproject.toml` names `ignition` by the core fork's URL and
   one exact commit, and `uv.lock` records it for `ignition` and
   `flare-heliopause`. A release carries the same tag, `vMAJOR.MINOR.PATCH-rN`,
   in both forks, and this fork's tagged commit locks the core fork's tagged commit.
-- **FlashInfer:** `Raydius/flashinfer` `675984cd`, which is
-  `local-inference-lab/flashinfer` `0d48af53`, the revision upstream recipes
-  `7d70e230` locks, plus one commit.
+- **FlashInfer:** `Raydius/flashinfer` `d0301ec6`, which is
+  `local-inference-lab/flashinfer` `335459b2`, the revision upstream recipes
+  `72498d4a` locks, plus one commit.
 - **Workflow:** the core fork's
   [FORK.md](https://github.com/Raydius/flare-local-inference/blob/deploy/FORK.md)
   specifies the branch model, the mirror sync, and the move to a newer upstream
@@ -26,32 +26,35 @@ It is the recipes half of the Raydius Flare fork; the core half is
 
 ## Patches in this repository
 
-Each verdict is judged against upstream recipes `7d70e230` installed with core
-`c915b5f0`. "Kept" and "adapted" patches are absent from upstream;
+Each verdict is judged against upstream recipes `72498d4a` installed with core
+`9375d679`. "Kept" and "adapted" patches are absent from upstream;
 an adapted patch was also fitted to an upstream mechanism on this base.
 
 | Patch | Paths | Verdict |
 |---|---|---|
-| Muse Glimmer recipe `muse_glimmer_nvfp4` (alias `muse-glimmer-30b-nvfp4`) | `hyperflare_recipes/recipes/muse_glimmer_nvfp4/`, `hyperflare_recipes/reference/muse_glimmer.py` | Adapted: the bootstrap no longer passes the collective settings upstream removed (`be1a9a11`) |
-| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Adapted to upstream's dense Qwen decoder with image input and its fused query and key normalization, rotation and cache write (`a2746f49`): the recipe passes its attention class and the cache element type through upstream's constructor, and no longer passes the collective settings upstream removed |
+| Muse Glimmer recipe `muse_glimmer_nvfp4` (alias `muse-glimmer-30b-nvfp4`) | `hyperflare_recipes/recipes/muse_glimmer_nvfp4/`, `hyperflare_recipes/reference/muse_glimmer.py` | Adapted: declares `MuseGlimmerParameters` on upstream's recipe parameters (#54) and composes the shared `--draft-model` group |
+| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Adapted: declares `Elephant1Parameters` on upstream's recipe parameters and passes native dense activations to its tuning session |
 | Elephant-1 trained block mask, prepared side | `hyperflare_recipes/recipes/elephant1/attention.py`, `contract.py` | Kept |
-| DSpark drafting and DaisyRose-27B in the dense Qwen recipe (`--speculative-method dspark`, aliases `daisyrose-27b`, `daisyrose-27b-yarn4`) | `hyperflare_recipes/recipes/qwen38_dense/`, `hyperflare_recipes/components/dflash2_weights.py` | Adapted: the draft's Markov tensors are declared weight fields and the vision encoder is charged once, through `vision_bytes`, and the DSpark context is built inside upstream's non-sampling and terminal prefill graph variants (`a2746f49`) |
-| Rope-scaled context for the dense Qwen recipe | `hyperflare_recipes/recipes/qwen38_dense/` | Adapted: the tuning identity takes the rope scaling, and the scaled frequencies feed upstream's fused normalization and rotation (`a2746f49`) |
-| `qwen3.8-flash-yarn4` and rope-scaled Flash Next rotary tables | `hyperflare_recipes/recipes/qwen38/` | Adapted: the scaled rotary tables feed upstream's fused query and key normalization and rotation (`35059e30`), and the native-context bound of the SM103 score workspace sits in upstream's expression for sharded selection (`eb2b087b`) |
-| `--draft-model` for `qwen38` DFlash2 proposals | `hyperflare_recipes/recipes/qwen38/recipe.py` | Kept |
-| History drafts on the parallel-draft round | `hyperflare_recipes/components/parallel_draft.py`, `packed_speculation.py` | Kept |
+| DSpark drafting and DaisyRose-27B in the dense Qwen recipe (`--speculative-method dspark`, alias `daisyrose-27b`) | `hyperflare_recipes/recipes/qwen38_dense/`, `hyperflare_recipes/components/dflash2_weights.py` | Adapted: the limits of 7 draft tokens and no draft-head or draft-body quantization are checked in `Qwen38DenseParameters.validate`, and the method declares its label `DSpark` |
+| YaRN context for the dense Qwen recipe | `hyperflare_recipes/recipes/qwen38_dense/` | Adapted: takes YaRN from the checkpoint's `text_config.rope_parameters` through the `qwen38` checkpoint inspection, with the Transformers tables and attention factor, as upstream's `8ba8b287` does for `qwen38`; the frequency-only mechanism and the `daisyrose-27b-yarn4` alias are retired |
+| `--draft-model` folder for `qwen38`, `qwen38_dense` and Muse Glimmer | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/recipe.py` | Adapted: a recipe parameter group that the three recipes compose; the rebuild record holds the folder's name |
+| History drafts on the parallel-draft round | `hyperflare_recipes/components/parallel_draft.py`, `packed_speculation.py` | Adapted: upstream's shared round (`d08bc538`) substitutes the copies; the fork binds copy buffers for the MiMo V2.6 Pro and Nemotron Bolt rounds |
 | Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Kept |
+| `qwen3.8-flash-yarn4` and rope-scaled Flash Next rotary tables | | Retired: upstream `8ba8b287` takes the Flash Next YaRN from the checkpoint's configuration with the attention factor; a checkpoint directory carrying the model card's YaRN block replaces the alias |
 | Image input for the dense Qwen recipe | | Retired: upstream `32009ad1` prepares the dense vision encoder |
 | FP8 paged prefill kernel call passes `kv_tile_ranges` | | Retired: upstream `ce095402` passes the argument |
 | Qwen preparation accepts the locked Transformers release | | Retired: upstream `069f7189` requires the locked release |
 
 Qualification on this base: the CPU suite (`pytest tests -q`) fails no test
-that it passes on upstream `7d70e230`, apart from three cases that need an
-input a recipes-only checkout lacks and pass when it is supplied. Three cores
-were exported and served on this base on one RTX PRO 6000: Flash Next with
-factor-4 rope scaling and the DFlash2 draft at 8 sequences, Muse Glimmer with
-its DFlash2 drafter at 16 sequences, and Elephant-1 at concurrency 4; each
-answered its served checks. The GPU tests, the DSpark export and the
+that it passes on upstream `72498d4a`, apart from modules that need test
+helpers only the core repository holds. Three cores were exported through the
+console from the `v0.4.1-r1` preparation image and served on one RTX PRO 6000
+(`qualify/results/v0.4.1-r1/`): Flash Next from a YaRN checkpoint directory
+with the DFlash2 draft and A16 decode at 8 sequences, which also retrieved a
+passkey at 200,000 and 1,000,000 tokens; Muse Glimmer with its DFlash2 drafter
+at 16 sequences; and Elephant-1 at concurrency 4. Each answered its served
+checks, and each core's recorded preparation parameters hold every setting its
+profile fills. The GPU tests, the DSpark and dense YaRN exports and the
 measurements that have not run on this base are listed in
 [docs/TODO.txt](docs/TODO.txt).
 
