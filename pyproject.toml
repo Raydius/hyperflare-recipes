@@ -36,7 +36,7 @@ explicit = true
 [tool.uv.sources]
 torch = { index = "pytorch-cu132" }
 torchvision = { index = "pytorch-cu132" }
-ignition = { git = "https://github.com/Raydius/flare-local-inference.git", rev = "12649218547b6853517e30159990f2be267f0fb4" }
+ignition = { git = "https://github.com/Raydius/flare-local-inference.git", rev = "bc72708f9cb15d5db310c4e054b296ae4163ef07" }
 flashinfer-python = { git = "https://github.com/Raydius/flashinfer.git", rev = "cfc2c0d7254076275f0eb8ba201f250ebc78869e" }
 
 [tool.setuptools.packages.find]
