@@ -400,7 +400,7 @@ source = { git = "https://github.com/Raydius/flare-local-inference.git?subdirect
 [[package]]
 name = "flashinfer-python"
 version = "0.7.3"
-source = { git = "https://github.com/Raydius/flashinfer.git?rev=d0301ec6addaf5a7937131dea984a83d5644861b#d0301ec6addaf5a7937131dea984a83d5644861b" }
+source = { git = "https://github.com/Raydius/flashinfer.git?rev=cfc2c0d7254076275f0eb8ba201f250ebc78869e#cfc2c0d7254076275f0eb8ba201f250ebc78869e" }
 dependencies = [
     { name = "apache-tvm-ffi" },
     { name = "click" },
