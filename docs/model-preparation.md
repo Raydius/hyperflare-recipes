@@ -700,14 +700,14 @@ tables; the draft's rotary and its 2048-position rings take positions past
 262,144 unscaled. Serve the package with `--max-context-tokens 1048576`.
 `python -m qualify.dflash2_long_context --image IMAGE --package PACKAGE --publisher-keys KEYS --trust-store STORE --output DIR`
 probes a scaled package with one retrieval prompt past the native context and
-one below it, history copies off, and records the draft's accepted tokens per
-round in both buckets against a 10 % criterion.
+one below it, and records the draft's accepted tokens per round in both buckets
+against a 10 % criterion.
 `python -m qualify.dflash2_draft_sweep --workload WORKLOAD --image IMAGE --package PACKAGE --catalog CATALOG --publisher-keys KEYS --trust-store STORE --output DIR`
 serves one package once per draft count, fixed 0 through 7
 (`--mtp-draft-tokens N --no-mtp-adaptive-verification`) plus the adaptive
 controller, at concurrency 1 and 8 on the frozen speculation workload, and
 tabulates code_edit tokens per second, accepted drafts per round, and
-acceptance rate per count; history copies stay off unless `--history-drafts`.
+acceptance rate per count.
 
 ## GLM 5.3 Flash
 
@@ -2340,14 +2340,6 @@ retain their prepared layouts. Continuation rows and KV pages occupy separate
 fixed virtual ranges with declared maximum extents. Helios backs those ranges
 according to selected concurrency, verification width, and available GPU memory;
 reducing execution state leaves more physical memory for KV pages.
-
-History drafting is a serving-time option, never an export setting:
-`flare run CORE --history-drafts` enables it and `--no-history-drafts`
-disables it. It copies continuations from the serving process's decoded history
-into a core's existing speculative graphs as point-mass proposals. Cores
-whose speculative graphs bind the copy inputs support it: Qwen3.8 Flash (its
-MTP round), MiMo V2.6 Pro, and Nemotron 3.5 Bolt (the shared parallel-draft
-round). Other recipes' cores reject the flag at load.
 
 The selected GPU count must match the core, and each GPU must match its
 rank's architecture and memory requirements. Flare serves all ranks in one
