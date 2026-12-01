@@ -4,7 +4,7 @@ Arms are the adaptive width controller as shipped and fixed draft counts 0 throu
 (`flare run --mtp-draft-tokens N --no-mtp-adaptive-verification`, every round at width N + 1
 where proposals and pending inputs allow; `fixed-0` serves without speculation). Each arm runs
 the frozen speculation workload through `qualify.speculative_benchmark` at concurrency ceilings
-1 and 8 on a fresh server with an empty prefix cache, history copies off unless asked, and is
+1 and 8 on a fresh server with an empty prefix cache, and is
 reduced with the served comparison's `trial_summary`. `summary.json` and the printed table
 give code_edit tokens per second, accepted drafts per round, and acceptance rate per arm and
 ceiling; the operator reads the draft count off the curve. The driver is an HTTP client around
@@ -30,9 +30,9 @@ DRAFT_COUNTS = range(0, 8)
 CONCURRENCIES = (1, 8)
 
 
-def arms(model_id, *, history_drafts=False):
+def arms(model_id):
     """The adaptive controller first, then fixed draft counts 0 through 7, as benchmark arm policies."""
-    common = {"drafter": "dflash2", "model_id": model_id, "history_drafts": history_drafts}
+    common = {"drafter": "dflash2", "model_id": model_id}
     adaptive = {"id": "adaptive", **common, "speculative_fixed_width": None,
                 "mtp_draft_tokens": None, "adaptive_verification": True}
     fixed = [{"id": f"fixed-{n}", **common, "speculative_fixed_width": n + 1,
@@ -105,7 +105,7 @@ def table(summary):
 
 
 def run(args, *, popen=subprocess.Popen, stop=subprocess.run, ready=healthy, benchmark=speculative_benchmark.run):
-    policies = select_arms(arms(args.model_id, history_drafts=args.history_drafts), args.arms)
+    policies = select_arms(arms(args.model_id), args.arms)
     base_url = f"http://127.0.0.1:{args.port}"
     args.output.mkdir(parents=True, exist_ok=True)
     results = []
@@ -117,8 +117,7 @@ def run(args, *, popen=subprocess.Popen, stop=subprocess.run, ready=healthy, ben
                 name = f"dflash2-sweep-{arm['id']}-c{concurrency}-r{repetition}"
                 command = container_command(args.image, args.package, name=name, uid=os.getuid(), gid=os.getgid(),
                                             home=Path.home(), publisher_keys=args.publisher_keys, trust_store=args.trust_store,
-                                            port=args.port, history_drafts=arm["history_drafts"],
-                                            mtp_draft_tokens=arm["mtp_draft_tokens"],
+                                            port=args.port, mtp_draft_tokens=arm["mtp_draft_tokens"],
                                             adaptive_verification=arm["adaptive_verification"])
                 with Server(command, name, base_url, folder.parent / f"{folder.name}.server.log",
                             popen=popen, stop=stop, ready=ready, ready_timeout=args.ready_timeout):
@@ -150,7 +149,6 @@ def main():
     parser.add_argument("--arms", nargs="+", metavar="ARM", help="run only these arms (adaptive, fixed-0 … fixed-7), in sweep order")
     parser.add_argument("--concurrencies", nargs="+", type=int, choices=(1, 2, 4, 8), default=list(CONCURRENCIES))
     parser.add_argument("--repetitions", type=int, default=1, help="repeat the whole arm order this many times")
-    parser.add_argument("--history-drafts", action="store_true", help="serve with history copies on, as the served comparison did")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--timeout", type=float, default=600, help="per-request deadline in seconds")
     parser.add_argument("--ready-timeout", type=float, default=900, help="seconds to wait for /health")
