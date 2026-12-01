@@ -78,7 +78,7 @@ def test_buckets_and_summary_apply_the_criterion():
     assert lc.summary(blind, sub)["retrieval_passed"] is False and lc.summary(blind, sub)["criterion_met"] is False
 
 
-def test_run_serves_once_without_history_drafts_and_sends_past_native_first(tmp_path):
+def test_run_serves_once_and_sends_past_native_first(tmp_path):
     started, sent = [], []
 
     class Process:
@@ -108,10 +108,10 @@ def test_run_serves_once_without_history_drafts_and_sends_past_native_first(tmp_
     result = lc.run(args, popen=Process, stop=lambda command, **_: stopped.append(command), ready=lambda url: True, measure=measure)
     assert sent == ["long-services-4803", "long-services-3002"]
     command = started[0]
-    assert "--history-drafts" not in command and command[command.index("--max-context-tokens") + 1] == "1048576"
+    assert command[command.index("--max-context-tokens") + 1] == "1048576"
     assert command == ds.container_command("img", args.package, name="dflash2-long-context", uid=os.getuid(), gid=os.getgid(),
                                            home=Path.home(), publisher_keys=args.publisher_keys, trust_store=args.trust_store,
-                                           port=8111, history_drafts=False, max_context_tokens=1_048_576)
+                                           port=8111, max_context_tokens=1_048_576)
     assert stopped == [["docker", "stop", "-t", "120", "dflash2-long-context"]]
     assert result["criterion_met"] is True and (tmp_path / "out/summary.json").is_file()
 

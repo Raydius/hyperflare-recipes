@@ -1,6 +1,6 @@
 """Passkey retrieval at chosen depths of prompts below and beyond a package's native context.
 
-One serving container per run (`flare run PACKAGE`, history drafts off), or with `--base-url` an
+One serving container per run (`flare run PACKAGE`), or with `--base-url` an
 instance served elsewhere (the console's), which the probe neither starts nor stops. Each cell of a
 lengths × depths grid sends the frozen workload's service catalog, sized to the target prompt
 tokens, with one passkey sentence spliced between catalog lines at the depth fraction, and asks
@@ -180,7 +180,7 @@ def run(args, *, popen=subprocess.Popen, stop=subprocess.run, ready=healthy, mea
         base_url = f"http://127.0.0.1:{args.port}"
         command = container_command(args.image, args.package, name="long-context-passkey", uid=os.getuid(), gid=os.getgid(),
                                     home=Path.home(), publisher_keys=args.publisher_keys, trust_store=args.trust_store,
-                                    port=args.port, history_drafts=False, max_context_tokens=args.max_context_tokens)
+                                    port=args.port, max_context_tokens=args.max_context_tokens)
         with Server(command, "long-context-passkey", base_url, args.output / "server.log",
                     popen=popen, stop=stop, ready=ready, ready_timeout=args.ready_timeout):
             cells = _cells(args, base_url, measure=measure)
