@@ -23,7 +23,9 @@ from .hyperconnection import packed_down_projection, hyperconnection_extents
 from .model import create_model_tree
 from .moe import QwenMoeWeights
 from .vision import VisionWeights
+from hyperflare_recipes.components.steering import gather_token_steering_scale
 from .weights import QwenWeightLoader
+from .steering import SteeringSidecar, steer_attention
 from ignition.preparation.rebuild_manifest import weight_container
 
 
@@ -70,12 +72,14 @@ class ModelWeights:
     vision: VisionWeights
     allocated_bytes: int
     shard: TensorParallelShard = TensorParallelShard(0, 1)
+    steering: SteeringSidecar | None = None
 
     @classmethod
     def load(cls, manifest: CheckpointManifest, device: torch.device,
              *, progress: Callable[[str], None] | None = None,
              shard: TensorParallelShard = TensorParallelShard(0, 1),
-             shard_hyperconnections: bool = False, force_moe_decode_a16: bool = False) -> ModelWeights:
+             shard_hyperconnections: bool = False, force_moe_decode_a16: bool = False,
+             steering_sidecar: str | None = None) -> ModelWeights:
         device = torch.device(device)
         if device.type != "cuda":
             raise ValueError("model weights require a CUDA device")
@@ -159,8 +163,14 @@ class ModelWeights:
                  "norm_query.weight", "norm_conv.weight")))
             vision = VisionWeights.load(tree.model.visual, loader)
         torch.cuda.synchronize(device)
+        hidden_size = int(tree.config.text_config.hidden_size)
+        steering = None if steering_sidecar is None else SteeringSidecar.load(
+            steering_sidecar, device, hidden_size=hidden_size
+        )
+        if steering is not None and len(layers) <= max(steering.layers):
+            raise ValueError("steering sidecar names a layer outside the Qwen3.8 decoder")
         return cls(tree, tuple(layers), vision,
-                   allocated_tensor_bytes(device) - before, shard)
+                   allocated_tensor_bytes(device) - before, shard, steering)
 
 
 @dataclass(frozen=True)
@@ -608,7 +618,8 @@ class PreparedDecoder:
         self.scratch = self.residual_output = None
         self.auxiliary = None
 
-    def _run_pipelined(self, runtime, residual, capture):
+    def _run_pipelined(self, runtime, residual, capture, *, token_scale=None):
+        steering = getattr(self.weights, "steering", None)
         h = self.half_tokens
         gdn_a, gdn_b, qsa_a, qsa_b = _split_prefill_metadata(runtime.gdn, runtime.qsa, h)
         res_a, res_b = residual[:h], residual[h:]
@@ -683,12 +694,17 @@ class PreparedDecoder:
                 att_a = cr_att_0.finish(p_att_a, out_b)
 
             p_att_b = cr_att_1.start(out_b, dependencies=(att_a,))
+            layer_steering = None if steering is None else steering.layers.get(index)
+            if layer_steering is not None:
+                att_a = steer_attention(att_a, layer_steering, token_scale[:h])
             res_a, norm_a = attn_hc.combine_norm_runtime(res_a, att_a, attn_inj_a)
             mixed_a, mlp_inj_a = mlp_hc.mix_runtime(res_a, norm_a)
             moe_a = moe(mixed_a)
             att_b = cr_att_1.finish(p_att_b, moe_a)
 
             p_mlp_a = cr_mlp_0.start(moe_a, dependencies=(att_b,))
+            if layer_steering is not None:
+                att_b = steer_attention(att_b, layer_steering, token_scale[h:])
             res_b, norm_b = attn_hc.combine_norm_runtime(res_b, att_b, attn_inj_b)
             mixed_b, mlp_inj_b = mlp_hc.mix_runtime(res_b, norm_b)
             moe_b = moe(mixed_b)
@@ -742,8 +758,18 @@ class PreparedDecoder:
             records = GDNLayerRecords.allocate(layers, rows, embedding.device,
                 key_heads=key_heads, value_heads=value_heads, width=width)
         capture = None if self.context_capture is None else self.context_capture.begin(runtime.capture_metadata)
+        steering = getattr(self.weights, "steering", None)
+        token_scale = None
+        if steering is not None:
+            if getattr(runtime, "inputs", None) is None or runtime.inputs.steering_scales is None:
+                raise ValueError("steering-enabled Qwen decoder requires submission-row steering_scales")
+            token_scale = gather_token_steering_scale(
+                runtime.inputs.steering_scales,
+                runtime.qsa.request_ids,
+                runtime.qsa.query_positions >= 0,
+            )
         if self.pipelined_prefill:
-            residual, normalized = self._run_pipelined(runtime, residual, capture)
+            residual, normalized = self._run_pipelined(runtime, residual, capture, token_scale=token_scale)
         else:
             normalized = None
             for index, (attn_hc, attention, mlp_hc, moe) in enumerate(self.layers):
@@ -759,6 +785,9 @@ class PreparedDecoder:
                     block = attention(mixed, runtime.qsa)
                 if self.reductions:
                     block = self.reductions[index][0](block)
+                layer_steering = None if steering is None else steering.layers.get(index)
+                if layer_steering is not None:
+                    block = steer_attention(block, layer_steering, token_scale)
                 residual, normalized = attn_hc.combine_norm_runtime(residual, block, injection)
                 mixed, injection = mlp_hc.mix_runtime(residual, normalized)
                 block = moe(mixed)
