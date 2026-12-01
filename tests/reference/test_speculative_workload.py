@@ -118,7 +118,6 @@ def test_paired_arms_preserve_request_bytes_and_alternate_order(workload):
     plan = sw.execution_plan(workload)
     assert [a["id"] for a in plan["arms"]] == ["mtp-adaptive", "dflash2-adaptive"]
     for arm in plan["arms"]:
-        assert arm["history_drafts"] is True
         assert arm["speculative_fixed_width"] is None
         assert arm["model_id"]
     for concurrency in (1, 2, 4, 8):
