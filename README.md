@@ -13,9 +13,9 @@ It is the recipes half of the Raydius Flare fork; the core half is
   one exact commit, and `uv.lock` records it for `ignition` and
   `flare-heliopause`. A release carries the same tag, `vMAJOR.MINOR.PATCH-rN`,
   in both forks, and this fork's tagged commit locks the core fork's tagged commit.
-- **FlashInfer:** `Raydius/flashinfer` `cfc2c0d7`, which is
-  `local-inference-lab/flashinfer` `274eb290`, the revision upstream names for the core
-  base `e85019b9`, plus one commit (branch `rebase-20261130-evict`).
+- **FlashInfer:** `Raydius/flashinfer` `15153084`, which is
+  `local-inference-lab/flashinfer` `e34540cc`, the revision upstream recipes `b0022165`
+  locks, plus one commit (branch `evict-planned-jits-e34540cc`).
 - **Workflow:** the core fork's
   [FORK.md](https://github.com/Raydius/flare-local-inference/blob/deploy/FORK.md)
   specifies the branch model, the mirror sync, and the move to a newer upstream
