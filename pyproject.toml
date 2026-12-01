@@ -28,8 +28,8 @@ explicit = true
 [tool.uv.sources]
 torch = { index = "pytorch-cu132" }
 torchvision = { index = "pytorch-cu132" }
-ignition = { git = "https://github.com/Raydius/flare-local-inference.git", rev = "bc72708f9cb15d5db310c4e054b296ae4163ef07" }
-flashinfer-python = { git = "https://github.com/Raydius/flashinfer.git", rev = "cfc2c0d7254076275f0eb8ba201f250ebc78869e" }
+ignition = { git = "https://github.com/Raydius/flare-local-inference.git", rev = "ba1035764a18c42d9e905c9dd191f0409752e798" }
+flashinfer-python = { git = "https://github.com/Raydius/flashinfer.git", rev = "15153084eb049cfc422b13de485797f7821d7640" }
 
 [tool.setuptools.packages.find]
 include = ["hyperflare_recipes*"]
