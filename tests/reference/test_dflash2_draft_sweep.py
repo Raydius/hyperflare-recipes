@@ -21,8 +21,7 @@ def test_arms_are_adaptive_then_fixed_counts_with_their_serving_flags():
     assert adaptive["speculative_fixed_width"] is None and adaptive["mtp_draft_tokens"] is None and adaptive["adaptive_verification"]
     assert (floor["speculative_fixed_width"], floor["mtp_draft_tokens"], floor["adaptive_verification"]) == (1, 0, False)
     assert (four["id"], four["speculative_fixed_width"], four["mtp_draft_tokens"]) == ("fixed-4", 5, 4)
-    assert all(a["model_id"] == "ckpt" and a["drafter"] == "dflash2" and a["history_drafts"] is False for a in policies)
-    assert all(a["history_drafts"] for a in sweep.arms("ckpt", history_drafts=True))
+    assert all(a["model_id"] == "ckpt" and a["drafter"] == "dflash2" for a in policies)
     assert [a["id"] for a in sweep.select_arms(policies, ["fixed-4", "adaptive"])] == ["adaptive", "fixed-4"]
     with pytest.raises(ValueError, match="unknown arm"):
         sweep.select_arms(policies, ["fixed-9"])
@@ -102,24 +101,23 @@ def test_run_serves_one_container_per_trial_in_sweep_order_with_the_arm_flags(tm
     args = SimpleNamespace(workload=tmp_path / "workload", image="img", package=tmp_path / "pk/models/d/e/model.safetensors",
                            catalog=tmp_path / "catalog.json", publisher_keys=tmp_path / "ctx/keys.json",
                            trust_store=tmp_path / "ctx/trust.toml", output=tmp_path / "out", model_id="ckpt",
-                           arms=None, concurrencies=[1, 8], repetitions=1, history_drafts=False, port=8111, timeout=1, ready_timeout=1)
+                           arms=None, concurrencies=[1, 8], repetitions=1, port=8111, timeout=1, ready_timeout=1)
     results = sweep.run(args, popen=popen, stop=stop, ready=lambda url: True, benchmark=benchmark)
     assert [(r["arm"], r["concurrency"]) for r in results] == [(a, c) for a in ["adaptive"] + [f"fixed-{n}" for n in range(8)] for c in (1, 8)]
     assert len(started) == len(stopped) == 18 and all(r["transport_passed"] and not r["width_overrun"] for r in results)
     assert stopped[0] == ["docker", "stop", "-t", "120", "dflash2-sweep-adaptive-c1-r0"]
     first, floor, four = started[0].command, started[2].command, started[10].command
-    assert "--history-drafts" not in first and "--mtp-draft-tokens" not in first and "--no-mtp-adaptive-verification" not in first
+    assert "--mtp-draft-tokens" not in first and "--no-mtp-adaptive-verification" not in first
     assert floor[-3:] == ["--mtp-draft-tokens", "0", "--no-mtp-adaptive-verification"]
     assert four[-3:] == ["--mtp-draft-tokens", "4", "--no-mtp-adaptive-verification"]
     assert four == ds.container_command("img", args.package, name="dflash2-sweep-fixed-4-c1-r0", uid=os.getuid(), gid=os.getgid(),
                                         home=Path.home(), publisher_keys=args.publisher_keys, trust_store=args.trust_store,
-                                        port=8111, history_drafts=False, mtp_draft_tokens=4, adaptive_verification=False)
+                                        port=8111, mtp_draft_tokens=4, adaptive_verification=False)
     assert benchmarked[10].arm == "fixed-4" and benchmarked[10].arm_policy["speculative_fixed_width"] == 5
     assert benchmarked[10].output == tmp_path / "out/fixed-4/c1-r0" and benchmarked[10].model_id == "ckpt"
     assert (tmp_path / "out/summary.json").is_file()
 
     started.clear(), stopped.clear(), benchmarked.clear()
-    narrowed = SimpleNamespace(**{**vars(args), "output": tmp_path / "narrow", "arms": ["fixed-4", "adaptive"], "concurrencies": [8], "history_drafts": True})
+    narrowed = SimpleNamespace(**{**vars(args), "output": tmp_path / "narrow", "arms": ["fixed-4", "adaptive"], "concurrencies": [8]})
     results = sweep.run(narrowed, popen=popen, stop=stop, ready=lambda url: True, benchmark=benchmark)
     assert [(r["arm"], r["concurrency"]) for r in results] == [("adaptive", 8), ("fixed-4", 8)]
-    assert "--history-drafts" in started[0].command and benchmarked[0].arm_policy["history_drafts"] is True

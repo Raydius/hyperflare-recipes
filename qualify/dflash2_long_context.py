@@ -2,10 +2,9 @@
 
 Two retrieval prompts built from the frozen workload's service-record catalog are sent to
 `flare run PACKAGE` through the native HTTP service: one past the native context (sent first,
-so no prefix is reused) and one below it. History copies are off, so the drafter counters
-measure the DFlash2 draft alone. Each prompt records whether the three quoted records came
-back, the offered and accepted draft counts, accepted drafts per speculative round, and output
-tokens per second; `summary.json` puts the two buckets side by side with their ratio against
+so no prefix is reused) and one below it. Each prompt records whether the three quoted records
+came back, the offered and accepted draft counts, accepted drafts per speculative round, and
+output tokens per second; `summary.json` puts the two buckets side by side with their ratio against
 the 10 % criterion. The driver is an HTTP client around the container; it never starts a model
 from Python, and the frozen 28-case workload is untouched.
 """
@@ -121,7 +120,7 @@ def run(args, *, popen=subprocess.Popen, stop=subprocess.run, ready=healthy, mea
     args.output.mkdir(parents=True, exist_ok=True)
     command = container_command(args.image, args.package, name="dflash2-long-context", uid=os.getuid(), gid=os.getgid(),
                                 home=Path.home(), publisher_keys=args.publisher_keys, trust_store=args.trust_store,
-                                port=args.port, history_drafts=False, max_context_tokens=args.max_context_tokens)
+                                port=args.port, max_context_tokens=args.max_context_tokens)
     buckets = {}
     with Server(command, "dflash2-long-context", base_url, args.output / "server.log",
                 popen=popen, stop=stop, ready=ready, ready_timeout=args.ready_timeout):
