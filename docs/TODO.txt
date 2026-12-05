@@ -452,8 +452,8 @@
     layouts and not replaced by `flare inspect` figures. Loading a DFlash2 core
     exported before the DSpark method was declared is also unrun.
 
-[ ] Export and serve a DaisyRose DSpark core on upstream recipes a4f44d5e with
-    core f46a99220. The DaisyRose alias and the `dspark` method sit on upstream's
+[ ] Export and serve a DaisyRose DSpark core on upstream recipes 6c89721e with
+    core de91bf16a. The DaisyRose alias and the `dspark` method sit on upstream's
     dense image input (`max_images=4`); declaration tests on CPU check that
     `device_bytes` excludes the vision tower and that the method's costs carry
     `vision_bytes`. No dense Qwen core with the `dspark` method, with or without
@@ -496,7 +496,7 @@
     configuration, and `qualify/elephant1_decision_parity.py` has not compared a
     core of this base with the vendor runtime.
 
-[ ] Export an Elephant-1 core with `--prompt-logprobs` on a4f44d5e. The
+[ ] Export an Elephant-1 core with `--prompt-logprobs` on 6c89721e. The
     recipe declares `PromptLogprobsParameters`, and a CPU test shows the flag
     reaches the bootstrap's `PromptScoring`; no core with scored prefill graphs
     has been exported or served on this base.
@@ -534,10 +534,10 @@
     row-major scales the earlier core `gb202-tp1-202611161942` held.
 
 [ ] Run FlashInfer's Gated DeltaNet prefill and decode tests at Elephant-1's
-    geometry (16 key heads, 32 value heads) on the locked revision 3c5c7b14,
+    geometry (16 key heads, 32 value heads) on the locked revision d28de1fe,
     whose operators accept two value heads per key head (upstream #215,
     adb09a827), and prepare an Elephant-1 core from an environment synchronized
-    from the lock alone. Neither has run on 3c5c7b14. Remove this entry when
+    from the lock alone. Neither has run on d28de1fe. Remove this entry when
     both pass.
 
 [ ] Run the GPU checks of the shared changes the Elephant-1 recipe made to
@@ -572,7 +572,7 @@
     6 of 6 cells at 200k and 1,000k prompt tokens and needle depths 0.1, 0.5 and
     0.9 (`qualify/results/v0.4.1-r1/qwen-passkey/`), as earlier cores did
     (`qualify/results/yarn4-passkey/`, `yarn-config/`); it has not been rerun on
-    `v0.6.1-r1`.
+    `v0.6.2-r1`.
 
 [ ] Retire the manual `_NATIVE_JITS` registrations in
     `hyperflare_recipes/components/moe_sm103.py` and
@@ -581,15 +581,15 @@
     those kernels into retention reclaim, which other kernels of this repository
     do not get.
 
-[ ] Run the fork's GPU and checkpoint tests on upstream recipes a4f44d5e with
-    core f46a99220. No recipe GPU test has run on this base; in the CPU step 9
+[ ] Run the fork's GPU and checkpoint tests on upstream recipes 6c89721e with
+    core de91bf16a. No recipe GPU test has run on this base; in the CPU step 9
     run of `pytest tests -q`, 3,817 tests skipped (including fork-added GPU and
     checkpoint cases under `tests/recipes/muse_glimmer_nvfp4/`,
     `tests/recipes/test_elephant1_attention.py`, `tests/components/test_nvfp4_body.py`,
     `tests/recipes/test_qwen38_dense_dspark_*.py`,
     `tests/reference/test_qwen38_dense_dspark.py` and
     `tests/reference/test_qwen38_dflash2.py`). None of the fork's `qualify/`
-    tools have run on `v0.6.1-r1`.
+    tools have run on `v0.6.2-r1`.
 
 [ ] Supply chat templates for the fork recipes' template-patch tests.
     `tests/preparation/test_template_patches.py` reads
