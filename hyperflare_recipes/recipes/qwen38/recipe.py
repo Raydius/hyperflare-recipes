@@ -346,8 +346,12 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
                          ranks=ranks, checkpoint=plan.checkpoint)
 
 
-def inspect_replacement(metadata, replacement):
-    """Serve the context and true device weight footprint of a replacement Qwen checkpoint."""
+def inspect_replacement(metadata, replacement, *, geometry=None):
+    """Serve the context and true device weight footprint of a replacement Qwen checkpoint.
+
+    ``geometry`` fixes the rotary contract for a recipe whose checkpoints carry another architecture;
+    by default it follows the checkpoint's architecture.
+    """
     from .checkpoint import (
         CheckpointError,
         is_compressed_tensors_quantization,
@@ -359,7 +363,8 @@ def inspect_replacement(metadata, replacement):
     text = raw.get("text_config")
     if not isinstance(text, dict) or "rope_parameters" not in text:
         return None  # Preparation validates the whole configuration.
-    geometry = geometry_for_config(raw) if "architectures" in raw or "model_type" in raw else QWEN38_GEOMETRY
+    if geometry is None:
+        geometry = geometry_for_config(raw) if "architectures" in raw or "model_type" in raw else QWEN38_GEOMETRY
     try:
         context = serving_context(text, geometry=geometry)
     except CheckpointError as error:

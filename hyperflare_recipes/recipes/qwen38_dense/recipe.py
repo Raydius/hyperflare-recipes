@@ -29,7 +29,9 @@ _DSPARK_DRAFT_TOKENS = 7
 
 # A dense checkpoint's rotary geometry equals Qwen3.8 Flash Next's, so its directory takes that recipe's
 # config-driven YaRN context and the checkpoint type that carries the validated rotary parameters.
-from hyperflare_recipes.recipes.qwen38.recipe import Qwen38Checkpoint, inspect_replacement
+from hyperflare_recipes.recipes.qwen38.geometry import QWEN38_GEOMETRY
+from hyperflare_recipes.recipes.qwen38.recipe import Qwen38Checkpoint
+from hyperflare_recipes.recipes.qwen38.recipe import inspect_replacement as _inspect_replacement
 from hyperflare_recipes.parameters import (
     DraftModelParameters,
     DraftQuantizationParameters,
@@ -129,6 +131,11 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
 
 def usage(prepared):
     return (RankUsage(prepared.memory_report["pages"], prepared.memory_report["free_device_bytes"]),)
+
+
+def inspect_replacement(metadata, replacement):
+    """A dense checkpoint directory declares Qwen3.8's native 262,144-position rotary block, or its YaRN extension."""
+    return _inspect_replacement(metadata, replacement, geometry=QWEN38_GEOMETRY)
 
 
 RECIPE = Recipe(
