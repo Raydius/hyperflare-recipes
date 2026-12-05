@@ -507,8 +507,8 @@
     layouts and not replaced by `flare inspect` figures. Loading a DFlash2 core
     exported before the DSpark method was declared is also unrun.
 
-[ ] Export and serve a DaisyRose DSpark core on upstream recipes b0022165 with
-    core e85019b9. The DaisyRose alias and the `dspark` method sit on upstream's
+[ ] Export and serve a DaisyRose DSpark core on upstream recipes a4f44d5e with
+    core f46a99220. The DaisyRose alias and the `dspark` method sit on upstream's
     dense image input (`max_images=4`); declaration tests on CPU check that
     `device_bytes` excludes the vision tower and that the method's costs carry
     `vision_bytes`. No dense Qwen core with the `dspark` method, with or without
@@ -551,7 +551,7 @@
     configuration, and `qualify/elephant1_decision_parity.py` has not compared a
     core of this base with the vendor runtime.
 
-[ ] Export an Elephant-1 core with `--prompt-logprobs` on b0022165. The
+[ ] Export an Elephant-1 core with `--prompt-logprobs` on a4f44d5e. The
     recipe declares `PromptLogprobsParameters`, and a CPU test shows the flag
     reaches the bootstrap's `PromptScoring`; no core with scored prefill graphs
     has been exported or served on this base.
@@ -588,18 +588,12 @@
     serving process's 10,428 MiB does not isolate the 432,406,528 bytes of
     row-major scales the earlier core `gb202-tp1-202611161942` held.
 
-[ ] Lock a FlashInfer revision whose Gated DeltaNet prefill and decode operators
-    accept two value heads per key head. `uv.lock` names `Raydius/flashinfer`
-    15153084 (upstream e34540cc plus the fork's eviction commit), which requires
-    three, so Elephant-1 preparation fails in an environment synchronized from
-    the lock alone. The preparation image applies
-    `flashinfer-gdn-head-ratio.patch` to the installed package; the patch
-    applied cleanly forward on all eight files during the `ba103576-28522786`
-    image build. On the earlier d0301ec6 pin the patched operators ran at
-    Elephant-1's geometry (16 key heads, 32 value heads) in its `v0.4.1-r1`
-    export and FlashInfer's Gated DeltaNet tests passed on an RTX 5060 Ti;
-    neither has been rerun on 15153084.
-    Remove this entry when the locked revision contains the change.
+[ ] Run FlashInfer's Gated DeltaNet prefill and decode tests at Elephant-1's
+    geometry (16 key heads, 32 value heads) on the locked revision 3c5c7b14,
+    whose operators accept two value heads per key head (upstream #215,
+    adb09a827), and prepare an Elephant-1 core from an environment synchronized
+    from the lock alone. Neither has run on 3c5c7b14. Remove this entry when
+    both pass.
 
 [ ] Run the GPU checks of the shared changes the Elephant-1 recipe made to
     `hyperflare_recipes/components/weights.py`, `linear.py` and
@@ -633,7 +627,7 @@
     6 of 6 cells at 200k and 1,000k prompt tokens and needle depths 0.1, 0.5 and
     0.9 (`qualify/results/v0.4.1-r1/qwen-passkey/`), as earlier cores did
     (`qualify/results/yarn4-passkey/`, `yarn-config/`); it has not been rerun on
-    `v0.5.0-r1`.
+    `v0.6.1-r1`.
 
 [ ] Retire the manual `_NATIVE_JITS` registrations in
     `hyperflare_recipes/components/moe_sm103.py` and
@@ -642,15 +636,15 @@
     those kernels into retention reclaim, which other kernels of this repository
     do not get.
 
-[ ] Run the fork's GPU and checkpoint tests on upstream recipes b0022165 with
-    core e85019b9. No recipe GPU test has run on this base; in the CPU step 9
-    run of `pytest tests -q`, 3,430 tests skipped (including fork-added GPU and
+[ ] Run the fork's GPU and checkpoint tests on upstream recipes a4f44d5e with
+    core f46a99220. No recipe GPU test has run on this base; in the CPU step 9
+    run of `pytest tests -q`, 3,817 tests skipped (including fork-added GPU and
     checkpoint cases under `tests/recipes/muse_glimmer_nvfp4/`,
     `tests/recipes/test_elephant1_attention.py`, `tests/components/test_nvfp4_body.py`,
     `tests/recipes/test_qwen38_dense_dspark_*.py`,
     `tests/reference/test_qwen38_dense_dspark.py` and
     `tests/reference/test_qwen38_dflash2.py`). None of the fork's `qualify/`
-    tools have run on `v0.5.0-r1`.
+    tools have run on `v0.6.1-r1`.
 
 [ ] Supply chat templates for the fork recipes' template-patch tests.
     `tests/preparation/test_template_patches.py` reads
