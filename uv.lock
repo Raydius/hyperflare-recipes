@@ -3,7 +3,7 @@ revision = 5
 requires-python = "==3.12.*"
 
 [manifest]
-overrides = [{ name = "flashinfer-python", extras = ["b12x"], git = "https://github.com/local-inference-lab/flashinfer.git?rev=01e963d03f0ee397bee6123cd163c1574444b13c" }]
+overrides = [{ name = "flashinfer-python", extras = ["b12x"], git = "https://github.com/local-inference-lab/flashinfer.git?rev=d28de1fe0a58c79dad20d8aa45fa1f63394a879c" }]
 
 [[package]]
 name = "accelerate"
@@ -398,12 +398,12 @@ wheels = [
 [[package]]
 name = "flare-heliopause"
 version = "0.1.0"
-source = { git = "https://github.com/Raydius/flare-local-inference.git?subdirectory=heliopause&rev=94dbd04b678da7d2ca6355cab138d17b85b15b51#94dbd04b678da7d2ca6355cab138d17b85b15b51" }
+source = { git = "https://github.com/Raydius/flare-local-inference.git?subdirectory=heliopause&rev=a899c3d8d770d4c92cef6b122278000e37c1f6ba#a899c3d8d770d4c92cef6b122278000e37c1f6ba" }
 
 [[package]]
 name = "flashinfer-python"
 version = "0.7.3"
-source = { git = "https://github.com/local-inference-lab/flashinfer.git?rev=01e963d03f0ee397bee6123cd163c1574444b13c#01e963d03f0ee397bee6123cd163c1574444b13c" }
+source = { git = "https://github.com/local-inference-lab/flashinfer.git?rev=d28de1fe0a58c79dad20d8aa45fa1f63394a879c#d28de1fe0a58c79dad20d8aa45fa1f63394a879c" }
 dependencies = [
     { name = "apache-tvm-ffi" },
     { name = "click" },
@@ -538,7 +538,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", marker = "extra == 'api-test'", specifier = ">=0.70,<1" },
-    { name = "ignition", extras = ["prepare"], git = "https://github.com/Raydius/flare-local-inference.git?rev=94dbd04b678da7d2ca6355cab138d17b85b15b51" },
+    { name = "ignition", extras = ["prepare"], git = "https://github.com/Raydius/flare-local-inference.git?rev=a899c3d8d770d4c92cef6b122278000e37c1f6ba" },
     { name = "openai", marker = "extra == 'api-test'", specifier = ">=2,<3" },
     { name = "pytest", marker = "extra == 'api-test'", specifier = ">=9,<10" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9,<10" },
@@ -558,7 +558,7 @@ wheels = [
 [[package]]
 name = "ignition"
 version = "0.1.0"
-source = { git = "https://github.com/Raydius/flare-local-inference.git?rev=94dbd04b678da7d2ca6355cab138d17b85b15b51#94dbd04b678da7d2ca6355cab138d17b85b15b51" }
+source = { git = "https://github.com/Raydius/flare-local-inference.git?rev=a899c3d8d770d4c92cef6b122278000e37c1f6ba#a899c3d8d770d4c92cef6b122278000e37c1f6ba" }
 
 [package.optional-dependencies]
 prepare = [
