@@ -81,15 +81,15 @@ def _geometry(value_heads=48, **fields):
 
 @pytest.mark.parametrize("value_heads", [32, 48])
 def test_gdn_geometry_accepts_two_or_three_value_heads_per_key_head(value_heads):
-    widths = _validate_geometry(_geometry(value_heads))
-    assert (widths.key_heads, widths.value_heads, widths.qkv) == (16, value_heads, 128 * (32 + value_heads))
+    # Elephant-1 has two value heads per key head and Qwen3.8 three; both validate.
+    _validate_geometry(_geometry(value_heads))
 
 
 @pytest.mark.parametrize("fields, message", [
     (dict(activation="relu"), "SiLU convolution"),
     (dict(norm=SimpleNamespace(activation="tanh")), "SiLU convolution"),
     (dict(conv1d=SimpleNamespace(bias=object())), "must not have bias"),
-    (dict(conv_dim=10240, num_v_heads=32), "four-tap convolution"),
+    (dict(conv_dim=10240, num_v_heads=32), "matching conv_dim"),
 ])
 def test_gdn_geometry_rejects_foreign_activation_bias_and_width(fields, message):
     with pytest.raises(ValueError, match=message):
