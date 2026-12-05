@@ -361,22 +361,29 @@ def test_cached_checkpoint_structural_metadata_extracts_without_model_weights(re
         pytest.skip("checkpoint structural metadata is not cached")
     specs = {"qwen38": QWEN38_IMAGE_SPEC, "mimo_v2": MIMO_V2_IMAGE_SPEC,
              "deepseek4": DEEPSEEK4_IMAGE_SPEC, "deepseek41": DEEPSEEK41_IMAGE_SPEC}
-    # Glimmer's snapshot stores the image settings in processor_config.json, as its frontend reads them.
-    preprocessor = {"deepseek4": Path("hyperflare_recipes/recipes/deepseek4/assets/preprocessor_config.json"),
-                    "muse_glimmer_nvfp4": snapshot / "processor_config.json"}.get(recipe.name)
+    preprocessor = {"deepseek4": Path("hyperflare_recipes/recipes/deepseek4/assets/preprocessor_config.json")
+                    }.get(recipe.name)
     token_source = snapshot / "generation_config.json"
     if not token_source.exists():
         token_source = snapshot / "config.json"
     token_config = json.loads(token_source.read_text())
     eos = 1 if recipe.name == "deepseek41" else token_config.get("text_config", token_config)["eos_token_id"]
-    result = prepare_frontend(snapshot, eos_token_ids=eos, image_spec=specs.get(recipe.name), preprocessor=preprocessor)
+    if recipe.name == "muse_glimmer_nvfp4":
+        # Glimmer's image profile is not one of upstream's specs; its recipe frontend writes the settings.
+        from hyperflare_recipes.recipes.muse_glimmer_nvfp4.frontend import prepare_frontend as glimmer_frontend
+        result = glimmer_frontend(snapshot, eos_token_ids=eos)
+    else:
+        result = prepare_frontend(snapshot, eos_token_ids=eos, image_spec=specs.get(recipe.name),
+                                  preprocessor=preprocessor)
     index = ModelIndex()
     source = server()
     source["frontend"] = result
     source["sampling_defaults"] = recipe.sampling_defaults.as_dict()
     serving(index, source)
     assert index.frontend.tokenizer == ModelIndex.FromString(index.SerializeToString()).frontend.tokenizer
-    if recipe.name in specs:
+    if recipe.name == "muse_glimmer_nvfp4":
+        assert index.frontend.image.WhichOneof("profile") == "muse_glimmer"
+    elif recipe.name in specs:
         assert index.frontend.image.WhichOneof("profile") == specs[recipe.name].profile
     else:
         assert not index.frontend.HasField("image")
