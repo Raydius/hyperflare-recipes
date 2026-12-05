@@ -14,6 +14,7 @@ from ignition.preparation import runtime_core_pb2 as wire
 
 from hyperflare_recipes.recipes.deepseek4 import contract as deepseek4_contract
 from hyperflare_recipes.recipes.deepseek41 import contract as deepseek41_contract
+from hyperflare_recipes.recipes.elephant1 import contract as elephant1_contract
 from hyperflare_recipes.recipes.ergo import contract as ergo_contract
 from hyperflare_recipes.recipes.gemma4 import contract as gemma4_contract
 from hyperflare_recipes.recipes.glm53 import contract as glm53_contract
@@ -22,6 +23,7 @@ from hyperflare_recipes.recipes.inkling2_parallax import contract as inkling2_pa
 from hyperflare_recipes.recipes.kimi3 import contract as kimi3_contract
 from hyperflare_recipes.recipes.mimo_v2 import contract as mimo_v2_contract
 from hyperflare_recipes.recipes.minimax_m3 import contract as minimax_m3_contract
+from hyperflare_recipes.recipes.muse_glimmer_nvfp4 import contract as muse_glimmer_contract
 from hyperflare_recipes.recipes.muse_spark import contract as muse_spark_contract
 from hyperflare_recipes.recipes.nemotron_h import contract as nemotron_h_contract
 from hyperflare_recipes.recipes.qwen38 import contract as qwen38_contract
@@ -397,6 +399,37 @@ def test_remaining_recipes_emit_valid_codec_layouts():
         muse_spark_contract.prepare({}, ms_buffers, ms_pool, vocabulary=131072),
         ms_pool,
         ms_buffers,
+    )
+
+    # Fork recipes. Muse Glimmer composes Muse Spark's cache; Elephant-1 composes the dense Qwen
+    # decoder with BF16 attention pages and declares a block-end marker.
+    mg_layout = StateLayout.from_specs([
+        ("layer0.key", (128, 2, 256), torch.float8_e4m3fn),
+        ("layer1.key", (128 * 512,), torch.uint8),
+        ("last_hidden", (4096,), torch.bfloat16),
+        ("consumed_tokens", (1,), torch.int64),
+    ])
+    mg_pool = SimpleNamespace(layout=mg_layout, pages={"layer1.key": torch.zeros((2, 128 * 512), dtype=torch.uint8)})
+    mg_buffers = {}
+    _assert_selene_plan_invariants(
+        muse_glimmer_contract.prepare({}, mg_buffers, mg_pool, vocabulary=202048),
+        mg_pool,
+        mg_buffers,
+    )
+
+    e1_layout = StateLayout.from_specs([
+        ("layer0.convolution", (8192, 3), torch.bfloat16),
+        ("layer0.recurrent", (32, 128, 128), torch.float32),
+        ("layer3.key", (128 * 512,), torch.uint8),
+        ("last_hidden", (4096,), torch.bfloat16),
+        ("consumed_tokens", (1,), torch.int64),
+    ])
+    e1_pool = SimpleNamespace(layout=e1_layout, pages={"layer3.key": torch.zeros((2, 128 * 512), dtype=torch.uint8)})
+    e1_buffers = {}
+    _assert_selene_plan_invariants(
+        elephant1_contract.prepare({}, e1_buffers, e1_pool, vocabulary=248320, block_end_marker=[248068]),
+        e1_pool,
+        e1_buffers,
     )
 
     # 10. nemotron_h (BF16 .recurrent must map to BFLOAT16, NOT FLOAT32_MATRIX_128)
