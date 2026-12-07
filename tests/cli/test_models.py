@@ -139,7 +139,7 @@ def test_a_different_revision_of_a_declared_repository_is_not_the_pinned_checkpo
 
 @pytest.mark.parametrize("name", ["qwen", "Qwen3.8-Flash", "qwen3.8-flash@main"])
 def test_unknown_aliases_list_the_supported_aliases(name):
-    with pytest.raises(UsageError, match="supported models: qwen3.8-flash, qwen3.8-27b, qwen3.8-27b-qad, daisyrose-27b, glm-5.3-flash"):
+    with pytest.raises(UsageError, match="supported models: qwen3.8-flash, qwen3.8-27b, qwen3.8-27b-qad, glm-5.3-flash"):
         resolve(name)
 
 
@@ -308,12 +308,3 @@ def test_a_named_recipe_never_falls_back(tmp_path):
         resolve(str(tmp_path / "glm"), recipe_name="qwen99")
     with pytest.raises(UsageError, match="--recipe applies to a checkpoint directory MODEL"):
         resolve("qwen3.8-flash", recipe_name="qwen38")
-
-
-def test_daisyrose_resolves_to_its_pinned_dense_qwen_checkpoint():
-    model = resolve("daisyrose-27b")
-    assert model.recipe.name == "qwen38_dense"
-    assert model.checkpoint.repository == "RadixArk/DaisyRose-27B-NVFP4"
-    assert model.checkpoint.revision == "c4d85c5dfad123426555c22f4e24bb15381f0bdb"
-    assert model.source == "c4d85c5d"
-    assert resolve("RadixArk/DaisyRose-27B-NVFP4").checkpoint is model.checkpoint

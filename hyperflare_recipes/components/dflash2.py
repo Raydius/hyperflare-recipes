@@ -55,21 +55,17 @@ def _inverse(geometry, device):
     ))
 
 
-def _rotary(values, positions, inverse, gain=1.0):
+def _rotary(values, positions, inverse):
     """Rotate with one position per token, or the temporal axis of per-axis positions.
 
     The draft has one rotary axis. Per-axis positions carry the temporal position
-    in their first column, which is the position the draft rotates at. A YaRN
-    attention factor ``gain`` is multiplied into the FP32 cosine and sine.
+    in their first column, which is the position the draft rotates at.
     """
     if positions.ndim == 2:
         positions = positions[:, 0]
     frequencies = positions.clamp_min(0).float()[:, None] * inverse[None]
     angles = torch.cat((frequencies, frequencies), -1)
-    cos, sin = angles.cos(), angles.sin()
-    if gain != 1.0:
-        cos, sin = cos * gain, sin * gain
-    cos, sin = cos.to(values.dtype), sin.to(values.dtype)
+    cos, sin = angles.cos().to(values.dtype), angles.sin().to(values.dtype)
     return values * cos[:, None] + rotate_half(values) * sin[:, None]
 
 
@@ -131,20 +127,10 @@ class PreparedContext:
     Projection and staged key/value tensors are local to the traced forward.
     Compact prefill consumes a suffix captured from all live input rows; counts
     must equal the metadata lengths used by PreparedContextCapture.
-
-    A draft that attends every accepted position stores its history in pages instead: ``pages``
-    returns a layer's key and value pages, and ``slots`` maps the metadata and accepted counts to
-    each row's page slot, or -1 for a row that is not stored. ``inverse`` and ``gain`` replace the
-    geometry's plain rotary frequencies and unit gain.
     """
 
-    # The ring layout and unit gain, for an instance assembled without the constructor.
-    slots = None
-    gain = 1.0
-
     def __init__(self, weights, auxiliary, metadata, pool, *, session, name, workspace,
-                 runtime, coordinator, compact_prefill=False, examples=None,
-                 pages=None, slots=None, inverse=None, gain=1.0):
+                 runtime, coordinator, compact_prefill=False, examples=None):
         c, a = weights.config.draft, weights.config.draft.attention
         self.window = a.window
         tokens, hidden = auxiliary.shape[0], c.text["hidden_size"]
@@ -155,8 +141,7 @@ class PreparedContext:
         self.compact = compact
         _, kv_heads = a.local(weights.shard)
         self.kv_heads, self.key_dim, self.value_dim = kv_heads, a.key_dim, a.value_dim
-        self.inverse = _inverse(a, auxiliary.device) if inverse is None else inverse
-        self.gain, self.slots = gain, slots
+        self.inverse = _inverse(a, auxiliary.device)
         local = declaration_tensor(examples, "dflash.context.local",
             (tokens, hidden // weights.shard.world_size), torch.bfloat16, auxiliary.device)
         projected = declaration_tensor(examples, "dflash.context.projected", (tokens, hidden), torch.bfloat16, auxiliary.device)
@@ -176,9 +161,8 @@ class PreparedContext:
             key = declaration_tensor(examples, "dflash.context.key", (tokens, kv_heads, a.key_dim), torch.bfloat16, auxiliary.device)
             value = declaration_tensor(examples, "dflash.context.value", (tokens, kv_heads, a.value_dim), torch.bfloat16, auxiliary.device)
             slots = torch.full((tokens,), -1, dtype=torch.int64, device=auxiliary.device)
-            stored = (pool.reserved_region(f"draft{index}.key"), pool.reserved_region(f"draft{index}.value")
-                      ) if pages is None else pages(index)
-            writer = PreparedPagedKVWriter(key, value, *stored,
+            writer = PreparedPagedKVWriter(key, value,
+                pool.reserved_region(f"draft{index}.key"), pool.reserved_region(f"draft{index}.value"),
                 slots, session=session, name=f"{name}.{index}.write",
                 caller_owned_placeholders=True).functional()
             self.layers.append((norm, writer))
@@ -270,31 +254,27 @@ class PreparedContext:
 
     def __call__(self, auxiliary, counts, metadata):
         m = metadata
-        if self.slots is not None:
-            positions, slots = m.positions, self.slots(m, counts)
+        if not self.compact:
+            positions = m.positions
+            offset = positions - m.starts[m.requests]
+            count = counts[m.requests]
+            valid = (positions >= 0) & (offset >= 0) & (offset < count)
+            valid &= offset >= (count - self.window).clamp_min(0)
+            states = m.state_rows[m.requests]
         else:
-            if not self.compact:
-                positions = m.positions
-                offset = positions - m.starts[m.requests]
-                count = counts[m.requests]
-                valid = (positions >= 0) & (offset >= 0) & (offset < count)
-                valid &= offset >= (count - self.window).clamp_min(0)
-                states = m.state_rows[m.requests]
-            else:
-                count = counts[0].long()
-                kept = count.clamp(max=self.window)
-                offsets = torch.arange(auxiliary.shape[0], device=auxiliary.device)
-                indices = (m.query_start_loc[0] + count - kept + offsets).clamp(
-                    0, m.positions.numel() - 1)
-                positions = m.positions[indices]
-                valid = (offsets < kept) & (positions >= 0)
-                states = m.state_rows[0]
-            slots = torch.where(valid, states * self.window + positions.remainder(self.window), -1)
+            count = counts[0].long()
+            kept = count.clamp(max=self.window)
+            offsets = torch.arange(auxiliary.shape[0], device=auxiliary.device)
+            indices = (m.query_start_loc[0] + count - kept + offsets).clamp(
+                0, m.positions.numel() - 1)
+            positions = m.positions[indices]
+            valid = (offsets < kept) & (positions >= 0)
+            states = m.state_rows[0]
         rope, axes = positions, rotary_positions(m)
         if axes is not m.positions:
-            # Metadata of a pool with a rotary offset region carries per-axis positions; only the
-            # compact path without caller-supplied slots gathers its positions.
-            rope = axes[indices] if self.compact and self.slots is None else axes
+            # Metadata of a pool with a rotary offset region carries per-axis positions.
+            rope = axes[indices] if self.compact else axes
+        slots = torch.where(valid, states * self.window + positions.remainder(self.window), -1)
         gathered = self.gather(self.project(auxiliary))
         if isinstance(self.norm, Qwen3RMSNorm) and can_qwen3_rmsnorm(gathered, self.norm.weight):
             projected = qwen3_rmsnorm(gathered, self.norm.weight, self.norm.variance_epsilon)
@@ -307,7 +287,7 @@ class PreparedContext:
         width = self.kv_heads * self.key_dim
         chunks = kv.view(auxiliary.shape[0], len(self.layers), width + self.kv_heads * self.value_dim)
         for index, (norm, writer) in enumerate(self.layers):
-            key = _rotary(norm(chunks[:, index, :width].view(key_shape)), rope, self.inverse, self.gain)
+            key = _rotary(norm(chunks[:, index, :width].view(key_shape)), rope, self.inverse)
             value = chunks[:, index, width:].view(auxiliary.shape[0], self.kv_heads, self.value_dim).contiguous()
             writer(key, value, slots)
 
@@ -799,10 +779,10 @@ class PooledDraftScratch:
     local_logits: torch.Tensor
     gathered_logits: torch.Tensor
     logits: torch.Tensor
-    convolution: dict | None
-    block_size: int
+    convolution: dict
     retained: list = field(default_factory=list)
     selectors: dict = field(default_factory=dict)
+    block_size: int = 8
 
     @classmethod
     def allocate(cls, config, shard, tokens, device, *, buffers, block_size=None):
@@ -818,11 +798,8 @@ class PooledDraftScratch:
         vocab_width = ((c["vocab_size"] + shard.world_size - 1) // shard.world_size + 63) // 64 * 64
         def zeros(*shape, dtype=torch.bfloat16):
             return s.zeros(shape, dtype)
-        # Projector-less DFlash drafts declare no grouped-convolution geometry.
-        convolution = None
-        if "conv_kernel_size" in c.get("dflash_config", {}):
-            convolution = dict(coefficients=zeros(tokens, 2 * 2 * hidden // 16),
-                               before=zeros(tokens, hidden), after=zeros(tokens, hidden))
+        convolution = dict(coefficients=zeros(tokens, 2 * 2 * hidden // 16),
+                           before=zeros(tokens, hidden), after=zeros(tokens, hidden))
         return cls(zeros(tokens, hidden // shard.world_size), zeros(tokens, hidden), zeros(tokens, hidden),
             zeros(tokens, heads * a.key_dim + kv_heads * (a.key_dim + a.value_dim)),
             zeros(tokens, heads, a.key_dim), zeros(tokens, kv_heads, a.key_dim),
@@ -902,41 +879,31 @@ class PooledPreparedDraft:
         self.layers = []
         for index, layer in enumerate(weights.draft.layers):
             prefix = f"{name}.layer{index}"
-            def convolution(kind):
-                # A projector-less layer carries no convolutions: its attention and MLP read the normed rows directly.
-                if getattr(layer, kind) is None:
-                    return None, s.normalized
-                conv = PreparedGroupedConvolution(s.normalized, getattr(layer, kind), block_size=s.block_size,
-                    group_size=16, session=session, name=prefix + "." + kind, buffers=s.convolution,
-                    token_capacity=s.convolution["before"].shape[0], runtime=convolution_runtime,
-                    coordinator=coordinator)
-                return conv, conv.before
-            attention_conv, attention_source = convolution("attention_conv")
-            mlp_conv, mlp_source = convolution("mlp_conv")
-            attention = attention_factory(index, layer, attention_source, c, weights.shard, s, metadata, pool,
+            conv = {kind: PreparedGroupedConvolution(s.normalized, getattr(layer, kind), block_size=s.block_size,
+                group_size=16, session=session, name=prefix + "." + kind, buffers=s.convolution,
+                token_capacity=s.convolution["before"].shape[0], runtime=convolution_runtime,
+                coordinator=coordinator) for kind in ("attention_conv", "mlp_conv")}
+            attention = attention_factory(index, layer, conv["attention_conv"].before, c, weights.shard, s, metadata, pool,
                 runtime=runtime, coordinator=coordinator, session=session, name=prefix + ".attention",
                 workspace=workspace, buffers=stages)
-            mlp = PreparedMLP(mlp_source, layer.mlp, s.mlp.gate_up, s.mlp.intermediate, s.mlp.output,
+            mlp = PreparedMLP(conv["mlp_conv"].before, layer.mlp, s.mlp.gate_up, s.mlp.intermediate, s.mlp.output,
                 session=session, name=prefix + ".mlp", workspace=workspace)
             reduction = PreparedAllReduce(s.mlp.output, s.output, runtime=runtime, coordinator=coordinator,
                 session=session, name=prefix + ".mlp.reduce")
-            self.layers.append((_norm(layer.input_norm, c.text["rms_norm_eps"]), attention_conv, attention,
-                _norm(layer.post_attention_norm, c.text["rms_norm_eps"]), mlp_conv, mlp, reduction))
+            self.layers.append((_norm(layer.input_norm, c.text["rms_norm_eps"]), conv["attention_conv"], attention,
+                _norm(layer.post_attention_norm, c.text["rms_norm_eps"]), conv["mlp_conv"], mlp, reduction))
         self.norm = _norm(weights.draft.norm, c.text["rms_norm_eps"])
         self.head = PreparedVocabularyProjection(s.hidden, head, s.local_logits, s.gathered_logits,
             runtime=vocabulary_runtime, coordinator=coordinator, session=session, name=name + ".head",
             activation_mode="a16", workspace=workspace)
-        # The round driver reads `selector` through getattr; a projector-less draft sets it explicitly.
-        self.selector = None
-        if weights.draft.selector is not None:
-            selector_key = (s.hidden.shape[0], id(weights.draft.selector))
-            if selector_key not in s.selectors:
-                selector = PreparedCandidateSelector(s.hidden.view(-1, s.block_size, s.hidden.shape[-1]),
-                    weights.draft.selector, top_k=c.text["dflash_config"]["selector_top_k"], session=session,
-                    name=name + ".selector")
-                s.selectors[selector_key] = selector
-                s.retained.append(selector.projected)
-            self.selector = s.selectors[selector_key]
+        selector_key = (s.hidden.shape[0], id(weights.draft.selector))
+        if selector_key not in s.selectors:
+            selector = PreparedCandidateSelector(s.hidden.view(-1, s.block_size, s.hidden.shape[-1]),
+                weights.draft.selector, top_k=c.text["dflash_config"]["selector_top_k"], session=session,
+                name=name + ".selector")
+            s.selectors[selector_key] = selector
+            s.retained.append(selector.projected)
+        self.selector = s.selectors[selector_key]
         self.multiplier = output_multiplier
         self.softcap = final_logit_softcapping
 
@@ -945,22 +912,17 @@ class PooledPreparedDraft:
         self.embedding()
         for norm, conv, attention, post_norm, mlp_conv, mlp, reduce in self.layers:
             s.normalized.copy_(norm(s.embedding))
-            s.embedding.add_(attention(s.normalized) if conv is None
-                             else conv.finish(attention(conv.prepare(s.normalized))))
+            s.embedding.add_(conv.finish(attention(conv.prepare(s.normalized))))
             s.normalized.copy_(post_norm(s.embedding))
-            s.embedding.add_(reduce(mlp(s.normalized)) if mlp_conv is None
-                             else mlp_conv.finish(reduce(mlp(mlp_conv.prepare(s.normalized)))))
+            s.embedding.add_(mlp_conv.finish(reduce(mlp(mlp_conv.prepare(s.normalized)))))
         s.hidden.copy_(self.norm(s.embedding[self.metadata.sample_indices]))
         self.head(s.hidden)
         # The unary transform consumes the head result in FP32.
         unary = s.gathered_logits[:, :c.text["vocab_size"]].float() * self.multiplier
         s.logits.copy_(unary if self.softcap is None else (unary / self.softcap).tanh() * self.softcap)
-        if self.selector is not None:
-            self.selector.prepare(s.hidden.view(-1, s.block_size, s.hidden.shape[-1]))
+        self.selector.prepare(s.hidden.view(-1, s.block_size, s.hidden.shape[-1]))
 
     def scratch_tensors(self):
-        if self.selector is None:
-            return (self.scratch.scratch_tensors(),)
         return self.scratch.scratch_tensors(), self.selector.projected
 
 
