@@ -27,27 +27,21 @@ pytestmark = pytest.mark.skipif(
 @pytest.mark.parametrize("weight_dtype", [torch.bfloat16, torch.float32])
 @pytest.mark.parametrize("zero_centered", [True, False])
 @pytest.mark.parametrize("tokens", [1, 7, 32, 128, 512])
-@pytest.mark.parametrize("scaling,capacity", [
-    ({}, 8192),
-    # YaRN tables carry the attention factor and cover positions beyond the trained 262,144.
-    ({"rope_type": "yarn", "factor": 4.0, "original_max_position_embeddings": 262144}, 1048576),
-])
 @torch.no_grad()
 def test_qk_head_norm_rope_kv_write_matches_canonical_and_kv_writer(
-    layout, q_dtype, cache_dtype, weight_dtype, zero_centered, tokens, scaling, capacity
+    layout, q_dtype, cache_dtype, weight_dtype, zero_centered, tokens
 ):
     from b12x.preparation import PreparationSession
     from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5RMSNorm, apply_rotary_pos_emb
     from hyperflare_recipes.components.head_norm_rope import head_norm_rope, qk_head_norm_rope_kv_write
     from hyperflare_recipes.components.paged_attention import PreparedPagedKVWriter
     from hyperflare_recipes.recipes.qwen38_dense.config import rotary_axes
-    from hyperflare_recipes.recipes.qwen38_dense.decoder import rotary_embeddings, rotary_frequencies
+    from hyperflare_recipes.recipes.qwen38_dense.decoder import rotary_embeddings
 
     device = torch.device("cuda:0")
     heads, kv_heads, dim, page_size = 24, 4, 256, 128
-    rotary_cfg = {"partial_rotary_factor": 0.25, "mrope_section": [11, 11, 10], "rope_theta": 10000000,
-                  **scaling}
-    inv_freq, scale = rotary_frequencies(rotary_cfg, dim, device)
+    rotary_cfg = {"partial_rotary_factor": 0.25, "mrope_section": [11, 11, 10], "rope_theta": 10000000}
+    inv_freq = 1.0 / (1e7 ** (torch.arange(0, 64, 2, dtype=torch.float32, device=device) / 64))
     axes = rotary_axes(rotary_cfg, 32).to(device)
 
     gen = torch.Generator(device="cpu").manual_seed(
@@ -78,8 +72,8 @@ def test_qk_head_norm_rope_kv_write_matches_canonical_and_kv_writer(
         value = (torch.randn((tokens, kv_heads, dim), generator=gen) * 1.5).bfloat16().to(device)
 
     # Mix 3-axis MRoPE positions, negative slots, and out-of-range slots to verify guard parity.
-    positions = torch.randint(0, capacity, (tokens, 3), generator=gen, dtype=torch.int64).to(device)
-    cos, sin = rotary_embeddings(positions, inv_freq, axes, 3, scale=scale)
+    positions = torch.randint(0, 8192, (tokens, 3), generator=gen, dtype=torch.int64).to(device)
+    cos, sin = rotary_embeddings(positions, inv_freq, axes, 3)
 
     pages = max(2, (tokens + page_size - 1) // page_size + 1)
     slots = torch.arange(tokens, dtype=torch.int64, device=device)

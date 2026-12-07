@@ -16,5 +16,6 @@ BLOCK_END_TEXT = "</state>\n\n"
 
 
 def prepare(signatures, buffers, pool, *, vocabulary, block_end_marker):
-    return _prepare(signatures, buffers, pool, vocabulary=vocabulary,
-                    frontend=dict(frontend(vision=False), block_end_marker=list(block_end_marker)))
+    contract = _prepare(signatures, buffers, pool, vocabulary=vocabulary)
+    contract["frontend"] = dict(frontend(vision=False), block_end_marker=list(block_end_marker))
+    return contract

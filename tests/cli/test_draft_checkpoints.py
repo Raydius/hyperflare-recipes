@@ -248,63 +248,6 @@ def test_a_checkpoint_directory_with_recipe_parses_and_lists_the_draft_folder(mo
         parse_args(["export", "gemma-4-e2b", "--draft-model", "draft", "--config", "config.toml"], recipes=recipes())
 
 
-def _dense_qwen(tmp_path, alias="daisyrose-27b"):
-    return _planner(tmp_path, "qwen38_dense", alias)
-
-
-def test_dense_qwen_loads_the_draft_its_method_pins_or_a_dspark_draft_folder(monkeypatch, tmp_path):
-    """DSpark reads `--draft-model` or its pinned download; DFlash2 downloads its own pin and accepts no folder."""
-    from ignition.errors import UsageError
-    from hyperflare_recipes.recipes.qwen38_dense import draft_config, dspark_config
-
-    monkeypatch.setenv("HOME", str(tmp_path))
-    folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
-    recipe, plan = _dense_qwen(tmp_path)
-    pinned = tmp_path / "pinned"
-    downloads = _record_downloads(monkeypatch, pinned)
-    _stub_bootstrap(monkeypatch, "qwen38_dense", "prepare")
-
-    def prepared(plan):
-        return recipe.prepare(tmp_path / "target", plan, compile_forwards=True, kernel_cache=None, progress=None)
-
-    files = ("config.json", "model.safetensors")
-    from_folder = prepared(plan("dspark", folder))
-    assert from_folder.draft_snapshot == folder and not downloads
-    assert from_folder.parameters.speculation.method == "dspark"
-    assert prepared(plan("dspark")).draft_snapshot == pinned
-    assert downloads == [(dspark_config.REPOSITORY, dspark_config.REVISION, files)]
-    default = prepared(plan("dflash2"))
-    assert default.draft_snapshot == pinned and default.parameters.speculation.method == "dflash2"
-    assert downloads[1] == (draft_config.REPOSITORY, draft_config.REVISION, files)
-    with pytest.raises(UsageError, match="daisyrose-27b loads no external draft with --speculative-method dflash2"):
-        plan("dflash2", folder)
-    (folder / "model.safetensors").unlink()
-    with pytest.raises(UsageError, match="lacks model.safetensors"):
-        plan("dspark", folder)
-
-
-def test_dense_qwen_dspark_costs_and_refusals(tmp_path):
-    from ignition.errors import UsageError
-
-    recipe, plan = _dense_qwen(tmp_path)
-    dspark, dflash = plan("dspark"), plan("dflash2")
-    # The plans hold four image slots, whose rotary offset makes each continuation row 256 bytes larger.
-    assert (dspark.costs.state_row_bytes, dspark.costs.page_bytes) == (166_341_120, 5_505_024)
-    assert (dflash.costs.state_row_bytes, dflash.costs.page_bytes) == (193_866_240, 4_194_304)
-    assert dspark.costs.graph_bytes == dflash.costs.graph_bytes
-    assert dflash.weights_bytes - dspark.weights_bytes == 3_953_666_560 - 3_714_705_920
-    assert recipe.speculative_methods["dspark"].label == "DSpark"
-    head = replace(recipe.parameters.draft_quantization, draft_head_quantization="mxfp8")
-    # DSpark proposes at most seven tokens and reads the target's vocabulary head; DFlash2 takes both settings.
-    with pytest.raises(UsageError, match="--mtp-draft-tokens must be 0 through 7 with --speculative-method dspark"):
-        plan("dspark", drafts=8)
-    with pytest.raises(UsageError, match="--draft-head-quantization: the DSpark draft uses the target's vocabulary head"):
-        plan("dspark", draft_quantization=head)
-    assert plan("dspark", drafts=7).parameters.speculation.draft_tokens == 7
-    assert plan("dflash2", drafts=15).parameters.speculation.draft_tokens == 15
-    assert plan("dflash2", draft_quantization=head).parameters.draft_quantization.draft_head_quantization == "mxfp8"
-
-
 @pytest.mark.parametrize("name, method", [("qwen38", "dflash2"), ("muse_glimmer_nvfp4", None)])
 def test_the_rebuild_manifest_records_a_draft_folder_by_name(tmp_path, name, method):
     """The export writes this manifest into the core; it holds plain values and no host-local path."""

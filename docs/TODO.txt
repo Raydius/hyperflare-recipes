@@ -488,55 +488,6 @@
     SM120/SM103 GPUs. Close when post-#211 SM121 serving and each remaining
     supported target pass exported-core qualification.
 
-[ ] Compare the prepared Qwen3.8-27B DSpark draft with the eager reference on
-    the pinned draft weights.
-    `tests/reference/test_qwen38_dense_dspark.py::test_prepared_draft_matches_the_reference_on_the_pinned_weights`
-    is unrun: it needs an SM120 GPU with about 12 GiB free,
-    `FLARE_QWEN38_DSPARK_SNAPSHOT` naming `RadixArk/Qwen3.8-27B-DSpark` at
-    `b9a5dbdf`, and `FLARE_QWEN38_DENSE_SNAPSHOT` naming a dense Qwen checkpoint
-    that stores `lm_head.weight` in BF16, such as `qwen3.8-27b-qad`. The same
-    comparison passes on fabricated weights (two layers, hidden size 512) on an
-    RTX 5060 Ti.
-
-[ ] Measure the served dense Qwen DSpark core at fixed concurrency. The exported
-    DaisyRose core (16 sequences, 1,048,576-token context) has no code-edit
-    throughput or acceptance trials at concurrency 1 and 8
-    (`qualify/dflash2_console_probe.py`, one fresh start per trial). The DSpark
-    state-row, page and draft bytes and the `daisyrose-27b` checkpoint bytes in
-    `hyperflare_recipes/recipes/qwen38_dense/recipe.py` are computed from the
-    layouts and not replaced by `flare inspect` figures. Loading a DFlash2 core
-    exported before the DSpark method was declared is also unrun.
-
-[ ] Export and serve a DaisyRose DSpark core on upstream recipes 6c89721e with
-    core de91bf16a. The DaisyRose alias and the `dspark` method sit on upstream's
-    dense image input (`max_images=4`); declaration tests on CPU check that
-    `device_bytes` excludes the vision tower and that the method's costs carry
-    `vision_bytes`. No dense Qwen core with the `dspark` method, with or without
-    image input, has been exported or served on this base. Remove this entry
-    when one has been exported, loaded by Helios, and has answered a text and an
-    image request.
-
-[ ] Export and qualify a dense Qwen YaRN core. `qwen38_dense` takes YaRN from
-    the checkpoint directory's `text_config.rope_parameters`, and its tables
-    match the Transformers reference on CPU and in the dense fused-rotation CUDA
-    test; no dense core from a YaRN checkpoint directory has been exported on
-    this base. The DaisyRose core served before this base, with the retired
-    frequency-only scaling, retrieved a passkey from 319,795- and
-    1,009,836-token prompts; no task-quality measurement exists at those
-    lengths. The DSpark draft's own configuration declares YaRN over 8,192
-    positions; its acceptance past 262,144 tokens is known only from that
-    probe's short replies (1.9 to 3.2 accepted drafts per round).
-
-[ ] Decide whether to execute the Qwen3.8-27B DSpark confidence head. The head
-    is validated for shape and not loaded; prefix selection uses completed
-    acceptance on the host.
-
-[ ] Run a complete DSpark round for the dense Qwen recipe below the export. The
-    CUDA tests in `tests/recipes/test_qwen38_dense_dspark_cuda.py` capture the
-    draft's context writer and proposal block and supply the accepted counts a
-    round would produce; no test runs `PreparedParallelDraftRound` with the
-    target decoder, sampling, verification and commit on fabricated weights.
-
 [ ] Test the dense Qwen decoder with Elephant-1's configuration.
     Elephant-1 builds
     `hyperflare_recipes.recipes.qwen38_dense.decoder.PreparedDecoder` with its
@@ -555,11 +506,6 @@
     recipe declares `PromptLogprobsParameters`, and a CPU test shows the flag
     reaches the bootstrap's `PromptScoring`; no core with scored prefill graphs
     has been exported or served on this base.
-
-[ ] Test the dense Qwen DSpark paths that no test reaches. No test continues a
-    request from a cached prefix or a resumed request and compares its draft
-    pages. The served DaisyRose core exercised prefix reuse without asserting on
-    it.
 
 [ ] Decide what Elephant-1 does for an answer longer than one token. Decode
     after the question block is causal. A request readmitted after preemption
@@ -641,9 +587,7 @@
     run of `pytest tests -q`, 3,817 tests skipped (including fork-added GPU and
     checkpoint cases under `tests/recipes/muse_glimmer_nvfp4/`,
     `tests/recipes/test_elephant1_attention.py`, `tests/components/test_nvfp4_body.py`,
-    `tests/recipes/test_qwen38_dense_dspark_*.py`,
-    `tests/reference/test_qwen38_dense_dspark.py` and
-    `tests/reference/test_qwen38_dflash2.py`). None of the fork's `qualify/`
+    and `tests/reference/test_qwen38_dflash2.py`). None of the fork's `qualify/`
     tools have run on `v0.6.2-r1`.
 
 [ ] Supply chat templates for the fork recipes' template-patch tests.

@@ -69,8 +69,6 @@ from ignition.preparation.tuning_replicas import TuningReplica
 from ignition.progress import phase
 
 from ignition.components.vision_state import PrefillVisionInputs, VisionState
-from hyperflare_recipes.recipes.qwen38.checkpoint import serving_context
-from hyperflare_recipes.recipes.qwen38.checkpoint_schema import MAX_SCALED_CONTEXT
 from hyperflare_recipes.recipes.qwen38.vision import PreparedVision, VisionMetadata, VisionScratch
 
 from .config import PAGE_TOKENS
@@ -81,7 +79,7 @@ from .vision_state import (
     FEATURES, IMAGE_TOKEN_ID, PreparedVisionGeneration, VisionInputs, vision_math_mode,
 )
 from .weights import ModelWeights
-from . import dflash, dspark
+from .dflash import SpeculativePreparation
 from .recipe import Qwen38DenseParameters, RECIPE
 from ignition.parameters import VisionParameters
 from ignition.preparation.bootstrap import BasePreparationConfig
@@ -169,16 +167,8 @@ class PreparationConfig(BasePreparationConfig):
         if self.mtp_only and (not self.mtp
                 or max(self.speculative_widths, default=1) <= 1 or self.speculative_fixed_width == 1):
             raise ValueError("--mtp-only requires enabled learned speculation with positive draft depth")
-        if self.speculative_method not in ("dflash2", "dspark"):
-            raise ValueError("Qwen dense proposal method must be dflash2 or dspark")
         if self.speculative_widths and max(self.speculative_widths) > 16:
             raise ValueError("Qwen dense supports at most fifteen draft tokens")
-        if self.dspark and max(self.speculative_widths, default=1) > 8:
-            raise ValueError("Qwen dense DSpark supports at most seven draft tokens")
-        if self.dspark and self.draft_head_quantization is not None:
-            raise ValueError("the DSpark draft uses the target's vocabulary head")
-        if self.dspark and self.benchmark_selection is not None and self.benchmark_selection.speculation_study:
-            raise ValueError("speculation studies require DFlash2")
         request_capacity(self.max_active)
         selection = self.benchmark_selection
         if type(self.image_concurrency) is not int or self.image_concurrency < 0:
@@ -202,8 +192,8 @@ class PreparationConfig(BasePreparationConfig):
             if (not selection.prefill_chunk and self.speculative_token_capacity is not None
                     and selection.max_batch * selection.width > self.speculative_token_capacity):
                 raise ValueError("benchmark shapes exceed the speculative token capacity")
-        if not PAGE_TOKENS <= self.context <= MAX_SCALED_CONTEXT or self.context % PAGE_TOKENS:
-            raise ValueError(f"Qwen dense context must be 128-aligned in [128,{MAX_SCALED_CONTEXT}]")
+        if not PAGE_TOKENS <= self.context <= 262144 or self.context % PAGE_TOKENS:
+            raise ValueError("Qwen dense context must be 128-aligned in [128,262144]")
         if not 128 <= self.prefill_chunk_size <= self.context or self.prefill_chunk_size % 128:
             raise ValueError("Qwen dense prefill chunk must be 128-aligned and fit the context")
         require_packed_prefill_support(self.packed_prefill)
@@ -222,21 +212,11 @@ class PreparationConfig(BasePreparationConfig):
         if self.draft_head_quantization is not None and not self.mtp:
             raise ValueError("draft head quantization requires DFlash2")
         if self.mtp and self.draft_snapshot is None:
-            raise ValueError("Qwen speculative preparation requires a draft checkpoint")
+            raise ValueError("Qwen DFlash2 preparation requires a draft checkpoint")
         parallel_speculative_shapes(self.max_active, self.speculative_widths, self.speculative_token_capacity,
             self.speculative_graph_budget or 64, fixed_width=self.speculative_fixed_width)
         if self.speculative_fixed_width is not None and self.speculative_fixed_width not in self.speculative_widths:
             raise ValueError("fixed verification width must belong to the prepared catalog")
-
-    @property
-    def speculative_method(self) -> str:
-        """Proposal method prepared when `mtp` is set: "dflash2" or "dspark"."""
-        speculation = self.parameters.speculation
-        return "dflash2" if speculation is None or speculation.method is None else speculation.method
-
-    @property
-    def dspark(self):
-        return self.mtp and self.speculative_method == "dspark"
 
     @property
     def speculative_round_shapes(self):
@@ -304,7 +284,6 @@ def _declared_weight_roots(weights):
     so one layer's change would rename the whole model. Each layer's prepared
     projections are grouped with that layer instead; keys are matched by their
     declared `layers.N.` prefix here, never by native path inference.
-    Elephant-1 passes weights that have no vision encoder field.
     """
     roots = {'embedding': weights.tree.embed_tokens, 'norm': weights.tree.norm,
              'head': weights.head, 'draft': weights.draft, 'draft_head': weights.draft_head}
@@ -346,12 +325,8 @@ def prepare(snapshot, config, *, progress=None, core_storage):
     transient.enter_context(core_storage.transient(allow_pinned=True))
     weights = ModelWeights.load(manifest, device, progress=progress, mtp=config.mtp,
         draft_snapshot=config.draft_snapshot, online_mxfp8=config.online_mxfp8,
-        draft_head_quantization=config.draft_head_quantization, speculative_method=config.speculative_method,
+        draft_head_quantization=config.draft_head_quantization,
         vision=config.image_concurrency > 0)
-    ceiling = serving_context(weights.config.text)
-    if config.context > ceiling:
-        raise ValueError(f"context {config.context:,} exceeds the {ceiling:,} tokens the checkpoint's rotary"
-                         " configuration serves")
     release_unused()
     study_widths = (() if config.benchmark_selection is None
                     else config.benchmark_selection.selected_study_widths)
@@ -430,13 +405,12 @@ def prepare(snapshot, config, *, progress=None, core_storage):
             **({} if not patches else {**vision_inputs.buffers(), **vision_prefill.buffers()}))
         speculation = None
         if config.mtp and config.speculative_round_shapes:
-            owner = dspark.SpeculativePreparation if config.dspark else dflash.SpeculativePreparation
-            speculation = owner(weights, pool, requests, inputs, decode_storage,
+            speculation = SpeculativePreparation(weights, pool, requests, inputs, decode_storage,
                 completion=completion, frame=frame, sequence=sequence, session=session, workspace=arena,
                 verification_width=config.verification_width)
         study_owners = {}
         for study_width in study_widths:
-            study_owners[study_width] = dflash.SpeculativePreparation(weights, pool, requests, inputs, decode_storage,
+            study_owners[study_width] = SpeculativePreparation(weights, pool, requests, inputs, decode_storage,
                 completion=completion, frame=frame, sequence=sequence, session=session, workspace=arena,
                 study_width=study_width)
     scoring = PromptScoring.allocate(config, device, buffers, frame=frame)
@@ -491,10 +465,8 @@ def prepare(snapshot, config, *, progress=None, core_storage):
                             vision_state=prefill_vision, sample=sample)
                         batch = prepare_batch(inputs, requests, m, mode=mode, shard=weights.shard, pool=pool,
                             validate_prefill=None if prefill_vision is None else prefill_vision.validate_prefill)
-                        context = None
-                        if enabled:
-                            context = dspark.prepared_context if config.dspark else partial(
-                                PreparedContext, runtime=None, coordinator=None, compact_prefill=mode == "prefill")
+                        context = (partial(PreparedContext, runtime=None, coordinator=None,
+                            compact_prefill=mode == "prefill") if enabled else None)
                         # Retain DFlash2 prefill absorption on non-terminal chunks so draft KV rings
                         # remain complete at any dynamically selected prefix checkpoint cut.
                         forward = PreparedGeneration(decoder, batch, completion, frame, sequence, runtime=None,

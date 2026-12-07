@@ -79,3 +79,22 @@ def test_declaration_matches_the_layout(config):
     assert RECIPE.checkpoints[0].alias == "elephant-1-9b"
     assert continuation_layout(config).row_bytes == RECIPE.ranks[1].state_row_bytes
     assert page_bytes(config) == RECIPE.ranks[1].page_bytes
+
+
+def test_dense_decoder_hooks_support_elephant1_geometry_and_bf16_cache(config, monkeypatch):
+    from types import SimpleNamespace
+
+    import torch
+
+    from hyperflare_recipes.recipes.qwen38_dense import decoder
+
+    scratch = decoder.Scratch.allocate(4, 1, config, torch.device("meta"))
+    assert scratch.gdn.projected_qkv.shape == (4, (2 * 16 + 32) * 128)
+    assert scratch.gdn.gated.shape == (4, 32 * 128)
+    assert scratch.gdn.a.shape == (4, 32)
+
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda _device: (12, 0))
+    source = torch.empty((128, config.hidden), dtype=torch.bfloat16, device="meta")
+    metadata = SimpleNamespace(page_table=torch.empty((1, 8), dtype=torch.int32, device="meta"))
+    assert decoder._attention_query_dtype(source, metadata, "prefill", 256, torch.bfloat16) == torch.bfloat16
+    assert decoder._attention_query_dtype(source, metadata, "prefill", 256, torch.float8_e4m3fn) == torch.float8_e4m3fn

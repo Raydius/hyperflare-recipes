@@ -117,7 +117,8 @@ def test_fp8_cache_views_and_planned_bytes(alias, world_size, drafting):
         draft_snapshot = HUB / f"models--{draft.REPOSITORY.replace('/', '--')}" / "snapshots" / draft.REVISION
         if not (draft_snapshot / "config.json").is_file():
             pytest.skip("draft checkpoint metadata is not installed")
-        config = replace(config, draft=draft.load(draft_snapshot, config))
+        load_draft = getattr(draft, "load", None) or draft.DraftConfig.load
+        config = replace(config, draft=load_draft(draft_snapshot, config))
     module = import_module(prefix + ".pool")
     if model.recipe.name == "mimo_v2":
         shard = TensorParallelShard(0, world_size)

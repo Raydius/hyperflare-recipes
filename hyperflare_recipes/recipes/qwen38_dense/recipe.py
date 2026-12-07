@@ -10,9 +10,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 
-from ignition.declaration import (Checkpoint, RankCosts, RankUsage, Recipe, SamplingDefaults, SamplingRange,
-                                  SpeculativeMethod)
-from ignition.errors import UsageError
+from ignition.declaration import Checkpoint, RankCosts, RankUsage, Recipe, SamplingDefaults, SamplingRange
 from ignition.parameters import (
     MixedPrefillParameters,
     ParameterContext,
@@ -23,17 +21,7 @@ from ignition.parameters import (
 )
 from ignition.preparation.bootstrap import common_preparation_kwargs
 
-_DRAFT_FILES = ("config.json", "model.safetensors")
-# Draft positions the DSpark block proposes per round.
-_DSPARK_DRAFT_TOKENS = 7
-
-# A dense checkpoint's rotary geometry equals Qwen3.8 Flash Next's, so its directory takes that recipe's
-# config-driven YaRN context and the checkpoint type that carries the validated rotary parameters.
-from hyperflare_recipes.recipes.qwen38.geometry import QWEN38_GEOMETRY
-from hyperflare_recipes.recipes.qwen38.recipe import Qwen38Checkpoint
-from hyperflare_recipes.recipes.qwen38.recipe import inspect_replacement as _inspect_replacement
 from hyperflare_recipes.parameters import (
-    DraftModelParameters,
     DraftQuantizationParameters,
     NativeDenseActivationsParameters,
     OnlineMXFP8Parameters,
@@ -61,14 +49,6 @@ class Qwen38DenseParameters(RecipeParameters):
         draft_head_choices=("mxfp8", "nvfp4"),
     )
     packed_prefill: PackedPrefillParameters = PackedPrefillParameters()
-    draft_model: DraftModelParameters = DraftModelParameters(files=_DRAFT_FILES, methods=("dspark",))
-
-    def to_dict(self, context: ParameterContext | None = None) -> dict:
-        result = super().to_dict(context)
-        checkpoint = None if context is None else context.checkpoint
-        if isinstance(checkpoint, Qwen38Checkpoint) and checkpoint.rope_parameters is not None:
-            result["rope_parameters"] = dict(checkpoint.rope_parameters)
-        return result
 
     def validate(self, context: ParameterContext) -> None:
         super().validate(context)
@@ -77,14 +57,6 @@ class Qwen38DenseParameters(RecipeParameters):
                 "--mixed-prefill on qwen38_dense requires --no-speculation;"
                 " DFlash2 requires separate prefill and verification graphs"
             )
-        speculation = self.speculation
-        if speculation is None or speculation.method != "dspark":
-            return
-        # The DSpark draft's noncausal block proposes seven positions and reads the target's vocabulary head.
-        if speculation.draft_tokens > _DSPARK_DRAFT_TOKENS:
-            raise UsageError(f"--mtp-draft-tokens must be 0 through {_DSPARK_DRAFT_TOKENS} with --speculative-method dspark")
-        if self.draft_quantization.draft_head_quantization is not None:
-            raise UsageError("--draft-head-quantization: the DSpark draft uses the target's vocabulary head")
 
 
 def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_graphs=False,
@@ -96,19 +68,13 @@ def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_
     speculation = plan.speculation
     draft_snapshot = None
     if speculation is not None:
-        method = speculation.method or RECIPE.speculation.method
-        # A `--draft-model` folder replaces the DSpark download; the DFlash2 draft always comes from its pin.
-        draft = plan.parameters.draft_model.folder if method == "dspark" else None
-        if draft is None:
-            from huggingface_hub import snapshot_download
-            if method == "dspark":
-                from .dspark_config import REPOSITORY, REVISION
-            else:
-                from .draft_config import REPOSITORY, REVISION
+        from huggingface_hub import snapshot_download
+        from .draft_config import REPOSITORY, REVISION
 
-            draft = snapshot_download(REPOSITORY, revision=REVISION, cache_dir=plan.hub_cache,
-                                      allow_patterns=_DRAFT_FILES)
-        draft_snapshot = Path(draft)
+        draft_snapshot = Path(snapshot_download(
+            REPOSITORY, revision=REVISION, cache_dir=plan.hub_cache,
+            allow_patterns=("config.json", "model.safetensors"),
+        ))
     selection = plan.benchmark_selection
     kwargs = common_preparation_kwargs(
         plan, compile_forwards=compile_forwards, kernel_cache=kernel_cache, retain_graphs=retain_graphs,
@@ -133,17 +99,11 @@ def usage(prepared):
     return (RankUsage(prepared.memory_report["pages"], prepared.memory_report["free_device_bytes"]),)
 
 
-def inspect_replacement(metadata, replacement):
-    """A dense checkpoint directory declares Qwen3.8's native 262,144-position rotary block, or its YaRN extension."""
-    return _inspect_replacement(metadata, replacement, geometry=QWEN38_GEOMETRY)
-
-
 RECIPE = Recipe(
     name="qwen38_dense",
     served_model_name="Qwen3.8-27B",
     prepare=prepare,
     usage=usage,
-    inspect_replacement=inspect_replacement,
     # Thinking defaults; bounds span thinking/instruct presets: https://huggingface.co/Qwen/Qwen3.8-27B#best-practices.
     sampling_defaults=SamplingDefaults(
         temperature=1., top_p=.95, top_k=20, min_p=0.,
@@ -164,13 +124,6 @@ RECIPE = Recipe(
             stored_bytes=25_578_292_192, device_bytes=27_761_099_776, draft_bytes=3_953_666_560,
             expansion_bytes=1_619_001_344,
         ),
-        # A fine-tune stored with the tensor names, shapes and formats of `qwen3.8-27b`.
-        Checkpoint(
-            alias="daisyrose-27b", repository="RadixArk/DaisyRose-27B-NVFP4",
-            revision="c4d85c5dfad123426555c22f4e24bb15381f0bdb", architecture="Qwen3_5ForConditionalGeneration",
-            stored_bytes=21_921_428_072, device_bytes=24_104_235_656, draft_bytes=3_953_666_560,
-            expansion_bytes=307_871_744,
-        ),
     ),
     context=262144,
     page_tokens=128,
@@ -185,7 +138,7 @@ RECIPE = Recipe(
             packed_verification=True,
             graph_budget=64,
             method="dflash2",
-            supported_methods=("dflash2", "dspark"),
+            supported_methods=("dflash2",),
         ),
         vision=VisionParameters(separable_encoder=True),
         prompt_logprobs=PromptLogprobsParameters(),
@@ -209,12 +162,4 @@ RECIPE = Recipe(
         vision_bytes=VISION_BYTES, vision_slot_bytes=VISION_SLOT_BYTES,
         image_state_row_bytes=158_149_120,
     )}),
-    # DSpark keeps draft history in ten FP8 page regions beside the target's and no ring in the state row;
-    # the row holds eight verification positions. The draft loads every tensor but its confidence head.
-    # Image slots cost what they cost with the DFlash2 draft: the vision storage and a row 256 bytes larger.
-    speculative_methods=MappingProxyType({"dspark": SpeculativeMethod(
-        ranks=MappingProxyType({1: RankCosts(166_340_864, 5_505_024, 4 << 30,
-            vision_bytes=VISION_BYTES, vision_slot_bytes=VISION_SLOT_BYTES,
-            image_state_row_bytes=166_341_120)}),
-        draft_bytes=3_714_705_920, label="DSpark")}),
 )
