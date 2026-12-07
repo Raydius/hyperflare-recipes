@@ -49,8 +49,8 @@ class Scratch:
         return cls(zeros((tokens, config.hidden)), zeros((rows, config.hidden)),
                    zeros((rows, config.vocabulary)),
                    GDNScratch.allocate(tokens, device, hidden_size=config.hidden,
-                                       key_heads=config.text["linear_num_key_heads"],
-                                       value_heads=config.text["linear_num_value_heads"],
+                                       key_heads=config.text.get("linear_num_key_heads", 16),
+                                       value_heads=config.text.get("linear_num_value_heads", 48),
                                        pack_ba=config.pack_gdn_inputs), quantized)
 
     def rows(self, tokens, rows):
@@ -66,37 +66,13 @@ class Projection(torch.nn.Module):
         return self.operation(source)
 
 
-def rotary_frequencies(rope, head_dim, device):
-    """Inverse rotary frequencies and the YaRN attention factor of a text configuration's rotary parameters.
-
-    A default configuration has no attention factor. A YaRN configuration takes both from the installed
-    Transformers `ROPE_INIT_FUNCTIONS["yarn"]`, as the reference rotary embedding does.
-    """
-    dim = int(head_dim * rope["partial_rotary_factor"])
-    kind = rope.get("rope_type", "default")
-    if kind == "default":
-        return 1.0 / (rope["rope_theta"] ** (torch.arange(0, dim, 2, device=device, dtype=torch.float32) / dim)), None
-    if kind != "yarn":
-        raise ValueError(f"Qwen dense rotary tables do not implement rope_type {kind!r}")
-    from transformers import PretrainedConfig
-    from transformers.modeling_rope_utils import ROPE_INIT_FUNCTIONS
-
-    canonical = PretrainedConfig(
-        rope_parameters={key: value for key, value in rope.items() if not key.startswith("mrope_")},
-        head_dim=head_dim, hidden_size=head_dim, num_attention_heads=1,
-        max_position_embeddings=rope["original_max_position_embeddings"])
-    inverse, scale = ROPE_INIT_FUNCTIONS["yarn"](canonical, device=device)
-    return inverse.float(), scale
-
-
-def rotary_embeddings(positions, inverse_frequency, axes=None, position_axes=None, scale=None):
+def rotary_embeddings(positions, inverse_frequency, axes=None, position_axes=None):
     """Cosine and sine tables for token or per-axis rotary positions.
 
     One-dimensional ``positions`` hold one position per token, and every
     frequency pair rotates at it. Two-dimensional ``positions`` supply one column
     per declared axis, or one column that every axis reuses; ``axes`` names the
     axis of each frequency pair and ``position_axes`` counts the declared axes.
-    A YaRN attention factor ``scale`` multiplies both tables before rounding.
     """
     if positions.ndim == 1:
         frequency = positions.float()[:, None] * inverse_frequency[None, :]
@@ -104,10 +80,7 @@ def rotary_embeddings(positions, inverse_frequency, axes=None, position_axes=Non
         columns = positions.expand(-1, position_axes) if positions.shape[1] == 1 else positions
         frequency = columns[:, axes].float() * inverse_frequency[None, :]
     embedding = torch.cat((frequency, frequency), dim=-1)
-    cosine, sine = embedding.cos(), embedding.sin()
-    if scale is not None:
-        cosine, sine = cosine * scale, sine * scale
-    return cosine.bfloat16(), sine.bfloat16()
+    return embedding.cos().bfloat16(), embedding.sin().bfloat16()
 
 
 def _uses_fused_swiglu(activation, down_weight, device):
@@ -542,8 +515,8 @@ class PreparedDecoder:
         dim = int(config.text["head_dim"] * rotary["partial_rotary_factor"])
         from ignition.preparation.persistent import persistent_copy, persistent_empty
 
-        inverse_frequency, self.rotary_scale = rotary_frequencies(rotary, config.text["head_dim"], source.device)
-        self.inverse_frequency = persistent_copy(inverse_frequency)
+        self.inverse_frequency = persistent_copy(1.0 / (rotary["rope_theta"] ** (
+            torch.arange(0, dim, 2, device=source.device, dtype=torch.float32) / dim)))
         # Per-axis positions exist only for a pool that declares a rotary offset region;
         # a text-only preparation rotates at token positions and holds no axis table.
         self.rope_axes = self.position_axes = None
@@ -559,12 +532,9 @@ class PreparedDecoder:
                 activation_mode="auto", workspace=workspace).functional(session=session)
             if self.sample else None
         )
-        # A windowed draft keeps a prefill chunk's trailing window; an unwindowed draft keeps every position.
-        window = None if weights.draft is None else config.draft.attention.window
         self.context_capture = (PreparedContextCapture(metadata,
-            config.hidden * len(config.draft.target_layers), window,
-            compact_prefill=mode == "prefill" and window is not None).functional()
-            if weights.draft is not None else None)
+            config.hidden * len(config.draft.target_layers), config.draft.attention.window,
+            compact_prefill=mode == "prefill").functional() if weights.draft is not None else None)
         self.auxiliary = (None if self.context_capture is None else torch.empty(
             self.context_capture.shape, dtype=torch.bfloat16, device=source.device))
         self.replay = None
@@ -622,7 +592,7 @@ class PreparedDecoder:
             raise ValueError("dense decoder requires metadata")
         m, d = metadata, self._delta_metadata(metadata)
         position_embeddings = rotary_embeddings(rotary_positions(m), self.inverse_frequency,
-            self.rope_axes, self.position_axes, scale=self.rotary_scale)
+            self.rope_axes, self.position_axes)
         page = m.token_page_table.gather(1, (m.positions.clamp(min=0) // PAGE_TOKENS)[:, None]).squeeze(1)
         slots = torch.where(m.positions >= 0, page.long() * PAGE_TOKENS + m.positions % PAGE_TOKENS, -1)
         lengths = torch.where(m.lengths > 0, m.starts + m.lengths, 0).to(m.lengths.dtype)
