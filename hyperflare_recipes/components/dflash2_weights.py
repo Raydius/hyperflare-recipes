@@ -31,20 +31,11 @@ class DraftLayerWeights:
     input_norm: torch.Tensor
     post_attention_norm: torch.Tensor
     mlp: MLPWeights
-    attention_conv: dict | None
-    mlp_conv: dict | None
+    attention_conv: dict
+    mlp_conv: dict
 
 
-_PROJECTION_NAMES = {"dflash2": ("fc", "hidden_norm"), "dspark": ("fc", "hidden_norm")}
-# A DSpark draft stores the layers without convolutions or a selector, a low-rank Markov transition,
-# and a confidence head.
-# The confidence head is not executed: its tensors are checked for shape and never read.
-_LOADED_PREFIXES = {"dspark": ("fc.", "hidden_norm.", "norm.", "layers.", "markov_head.")}
-_FAMILY = {"dflash2": "DFlash2", "dspark": "DSpark"}
-
-
-@weight_container(('projection', 'hidden_norm', 'context_kv', 'norm', 'layers', 'selector',
-                   'markov_embedding', 'markov_head'))
+@weight_container(('projection', 'hidden_norm', 'context_kv', 'norm', 'layers', 'selector'))
 @dataclass(frozen=True)
 class DraftWeights:
     projection: Weight | torch.Tensor
@@ -52,19 +43,14 @@ class DraftWeights:
     context_kv: Weight | torch.Tensor
     norm: torch.Tensor
     layers: tuple[DraftLayerWeights, ...]
-    selector: dict | None
-    # DSpark only: the transition's replicated embedding rows and its head, partitioned by vocabulary row.
-    markov_embedding: torch.Tensor | None = None
-    markov_head: torch.Tensor | None = None
+    selector: dict
 
     @classmethod
-    def load(cls, snapshot, config, device, shard, *, progress=None, online_mxfp8=False, projector="dflash2"):
+    def load(cls, snapshot, config, device, shard, *, progress=None, online_mxfp8=False):
         config.validate_shard(shard)
         manifest = inspect_indexed_checkpoint(snapshot)
-        validate_metadata(manifest, config, projector=projector)
+        validate_metadata(manifest, config)
         c, a = config.text, config.attention
-        projection_name, hidden_norm_name = _PROJECTION_NAMES[projector]
-        convolutions = projector == "dflash2"
         q_range = shard.partition(a.heads * a.key_dim, alignment=a.key_dim)
         first, last = shard.replicated_partition(a.kv_heads)
         kv_range = first * a.key_dim, last * a.key_dim
@@ -74,15 +60,14 @@ class DraftWeights:
         def pack(weight):
             return quantize_bf16_linear_as_mxfp8(weight) if online_mxfp8 else weight
 
-        with DirectWeightLoader(manifest, device, prefixes=_LOADED_PREFIXES.get(projector), progress=progress,
-                                progress_label="Load draft weights") as loader:
+        with DirectWeightLoader(manifest, device, progress=progress, progress_label="Load draft weights") as loader:
             def matrix(prefix, rows=None, columns=None, *, temporary=None):
                 return loader.load_tensor(prefix + ".weight", extent=(
                     slice(*(rows or (None, None))), slice(*(columns or (None, None)))),
                     temporary=online_mxfp8 if temporary is None else temporary)
 
-            projection = pack(matrix(projection_name, rows=shard.partition(c["hidden_size"], alignment=64)))
-            hidden_norm, norm = loader.load_tensors((hidden_norm_name + ".weight", "norm.weight"))
+            projection = pack(matrix("fc", rows=shard.partition(c["hidden_size"], alignment=64)))
+            hidden_norm, norm = loader.load_tensors(("hidden_norm.weight", "norm.weight"))
             for i in range(config.layers):
                 p = f"layers.{i}"
                 concatenate = torch.cat if online_mxfp8 else persistent_cat
@@ -98,45 +83,27 @@ class DraftWeights:
                 mlp = MLPWeights(pack(concatenate([matrix(p + ".mlp." + n + "_proj", rows=intermediate, temporary=True)
                     for n in ("gate", "up")])), pack(matrix(p + ".mlp.down_proj", columns=intermediate)))
                 def conv(name):
-                    if not convolutions:
-                        return None
                     base, projection = loader.load_tensors((p + "." + name + ".base_kernel",
                                                            p + "." + name + ".kernel_projection.weight"))
                     return dict(base=base, projection=projection)
                 layers.append(DraftLayerWeights(qkv, output, qn, kn, inn, post, mlp,
                                                 conv("attention_conv"), conv("mlp_conv")))
-            selector = None
-            if convolutions:
-                values = loader.load_tensors(("candidate_selector.hidden_projection.weight",
-                    "candidate_selector.predecessor_codebook", "candidate_selector.successor_codebook"))
-                selector = dict(zip(("projection", "predecessor", "successor"), values, strict=True))
-            markov_embedding = markov_head = None
-            if projector == "dspark":
-                markov_embedding = matrix("markov_head.markov_w1", temporary=False)
-                markov_head = matrix("markov_head.markov_w2", temporary=False,
-                                     rows=shard.partition(c["vocab_size"], alignment=64))
+            values = loader.load_tensors(("candidate_selector.hidden_projection.weight",
+                "candidate_selector.predecessor_codebook", "candidate_selector.successor_codebook"))
         context = pack((torch.cat if online_mxfp8 else persistent_cat)(context_parts))
-        return cls(projection, hidden_norm, context, norm, tuple(layers), selector, markov_embedding, markov_head)
+        return cls(projection, hidden_norm, context, norm, tuple(layers),
+                   dict(zip(("projection", "predecessor", "successor"), values, strict=True)))
 
 
-def tensor_shapes(config, projector="dflash2"):
-    """Shape of every tensor a draft checkpoint with this configuration stores, by tensor name."""
+def validate_metadata(manifest, config):
     c = config.text
     h, i = c["hidden_size"], c["intermediate_size"]
     q, kv, head = c["num_attention_heads"] * c["head_dim"], c["num_key_value_heads"] * c["head_dim"], c["head_dim"]
-    projection_name, hidden_norm_name = _PROJECTION_NAMES[projector]
-    expected = {projection_name + ".weight": (h, h * len(config.target_layers)),
-                hidden_norm_name + ".weight": (h,), "norm.weight": (h,)}
-    if projector == "dspark":
-        rank = c["markov_rank"]
-        expected.update({"markov_head.markov_w1.weight": (c["vocab_size"], rank),
-            "markov_head.markov_w2.weight": (c["vocab_size"], rank),
-            "confidence_head.proj.weight": (1, h + rank), "confidence_head.proj.bias": (1,)})
-    d = c["dflash_config"] if projector == "dflash2" else None
-    if d is not None:
-        expected.update({"candidate_selector.hidden_projection.weight": (d["selector_rank"], h),
-            "candidate_selector.predecessor_codebook": (c["vocab_size"], d["selector_rank"]),
-            "candidate_selector.successor_codebook": (c["vocab_size"], d["selector_rank"])})
+    d = c["dflash_config"]
+    expected = {"fc.weight": (h, h * len(config.target_layers)), "hidden_norm.weight": (h,), "norm.weight": (h,),
+        "candidate_selector.hidden_projection.weight": (d["selector_rank"], h),
+        "candidate_selector.predecessor_codebook": (c["vocab_size"], d["selector_rank"]),
+        "candidate_selector.successor_codebook": (c["vocab_size"], d["selector_rank"])}
     for layer in range(config.layers):
         p = f"layers.{layer}."
         for name, shape in {"self_attn.q_proj": (q, h), "self_attn.k_proj": (kv, h),
@@ -144,19 +111,12 @@ def tensor_shapes(config, projector="dflash2"):
                 "self_attn.k_norm": (head,), "input_layernorm": (h,), "post_attention_layernorm": (h,),
                 "mlp.gate_proj": (i, h), "mlp.up_proj": (i, h), "mlp.down_proj": (h, i)}.items():
             expected[p + name + ".weight"] = shape
-        if d is None:
-            continue
         for name in ("attention_conv", "mlp_conv"):
             expected[p + name + ".base_kernel"] = (2, d["conv_kernel_size"], h)
             expected[p + name + ".kernel_projection.weight"] = (2 * d["conv_kernel_size"] * (h // d["conv_group_size"]), h)
-    return expected
-
-
-def validate_metadata(manifest, config, projector="dflash2"):
-    expected, family = tensor_shapes(config, projector), _FAMILY[projector]
     if set(manifest.tensors) != set(expected):
-        raise ValueError(f"{family} checkpoint tensor names disagree with its architecture")
+        raise ValueError("DFlash2 checkpoint tensor names disagree with its architecture")
     for name, shape in expected.items():
         tensor = manifest.tensors[name]
         if tensor.shape != shape or tensor.dtype != "BF16":
-            raise ValueError(f"{name}: {family} requires BF16 storage with shape {shape}")
+            raise ValueError(f"{name}: DFlash2 requires BF16 storage with shape {shape}")
