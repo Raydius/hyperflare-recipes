@@ -10,9 +10,6 @@ from hyperflare_recipes.recipes.qwen38.contract import PATCH_CAPACITIES, VISION,
 
 from .config import PAGE_TOKENS
 
-# `prepare` takes a `frontend` argument; the Qwen declaration it defaults to stays reachable by this name.
-_qwen_frontend = frontend
-
 
 def checkpoint_encoding(name, dtype, shape):
     """Lossless KV codec encoding for one contiguous Qwen3.8 Dense checkpoint field."""
@@ -22,11 +19,8 @@ def checkpoint_encoding(name, dtype, shape):
     return c.default_field_encoding(name, dtype, shape)
 
 
-def prepare(signatures, buffers, pool, *, vocabulary, image_slots=0, frontend=None):
-    """Declare the text contract, or with ``image_slots`` the image front end and vision graphs.
-
-    ``frontend`` replaces the Qwen frontend declaration for a recipe that extends it.
-    """
+def prepare(signatures, buffers, pool, *, vocabulary, image_slots=0):
+    """Declare the text contract, or with ``image_slots`` the image front end and vision graphs."""
     vision = image_slots > 0
     kinds = {s.kind for s in signatures.values()}
     if "vision" in kinds and not vision:
@@ -61,4 +55,4 @@ def prepare(signatures, buffers, pool, *, vocabulary, image_slots=0, frontend=No
                  *regions],
         graphs=graphs,
         vision={**VISION, "feature_slots": image_slots} if vision else None,
-        frontend=_qwen_frontend(vision=vision) if frontend is None else frontend)
+        frontend=frontend(vision=vision))
