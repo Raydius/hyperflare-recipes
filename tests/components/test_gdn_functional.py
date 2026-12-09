@@ -132,6 +132,93 @@ def test_functional_gdn_routes_projection_slices_without_bound_scratch(kind):
     assert order == {"combined": ["combined"], "parallel": [], "separate": ["qkv", "z", "ba"]}[kind]
 
 
+@pytest.mark.parametrize("quantization", ["nvfp4", "mxfp8"])
+def test_gdn_decode_projection_join_follows_the_weight_format(quantization, monkeypatch):
+    from dataclasses import fields
+
+    from b12x._lib.intrinsics.reference import swizzle_block_scale
+    from b12x.gemm.blockscaled import MXFP8LinearWeight, NVFP4LinearWeight
+    from ignition.preparation.scratch import ScratchArena
+
+    from hyperflare_recipes.components.linear import ParallelProjections, QuantizedProjection
+    from hyperflare_recipes.components.weights import nvfp4_body_parts
+
+    def allocate(shape, dtype, device):
+        return torch.empty(shape, dtype=dtype, device=device)
+
+    if quantization == "nvfp4":
+        # The weights-only NVFP4 storage the Elephant-1 recipe packs for its body projections: E2M1
+        # codes, swizzled group-16 E4M3 scales, and one multiplier gain.
+        values, scales, gain = nvfp4_body_parts(torch.full((256, 32), .004, dtype=torch.bfloat16))
+        weight = NVFP4LinearWeight(
+            values=values, scale_mma=swizzle_block_scale(scales, allocate=allocate), global_scale=gain,
+            global_scale_kind="multiplier", in_features=32, out_features=256)
+    else:
+        weight = MXFP8LinearWeight(
+            weight=SimpleNamespace(values=torch.zeros((256, 32), dtype=torch.float8_e4m3fn),
+                                   scale_mma=torch.zeros((256, 2), dtype=torch.uint8)),
+            in_features=32, padded_in_features=32, out_features=256)
+
+    class StubProjection(QuantizedProjection):
+        def __init__(self, weight, output):
+            self.weight, self.bias, self.output = weight, None, output
+            self.plan = SimpleNamespace(handle=1)
+
+    class FakeCudaTensor(torch.Tensor):
+        @property
+        def device(self):
+            return torch.device("cuda", 0)
+
+        @property
+        def is_cuda(self):
+            return True
+
+    def on_device(tensor):
+        return tensor.as_subclass(FakeCudaTensor)
+
+    tokens, key_heads, value_heads, hidden = 4, 1, 2, 32
+    conv_dim = (2 * key_heads + value_heads) * 128
+    monkeypatch.setattr(gated_delta, "QuantizedProjection",
+                        lambda inputs, weight, output, **options: StubProjection(weight, output))
+    monkeypatch.setattr(gated_delta.sm103, "is_sm103", lambda device: False)
+    joins = []
+    monkeypatch.setattr(ParallelProjections, "__init__",
+                        lambda self, main, auxiliary, **options: joins.append((main, auxiliary)))
+    module = SimpleNamespace(
+        num_k_heads=key_heads, num_v_heads=value_heads, head_k_dim=128, head_v_dim=128,
+        conv_dim=conv_dim, conv_kernel_size=4, hidden_size=hidden, activation="silu",
+        conv1d=SimpleNamespace(weight=on_device(torch.zeros((conv_dim, 1, 4), dtype=torch.bfloat16)), bias=None),
+        A_log=on_device(torch.zeros((value_heads,), dtype=torch.float32)),
+        dt_bias=on_device(torch.zeros((value_heads,), dtype=torch.bfloat16)),
+        norm=SimpleNamespace(weight=on_device(torch.ones((128,), dtype=torch.bfloat16)), eps=1e-6,
+                             activation="silu"))
+    raw = gated_delta.GDNScratch.allocate(tokens, torch.device("cpu"), key_heads=key_heads,
+                                          value_heads=value_heads, hidden_size=hidden)
+    scratch = gated_delta.GDNScratch(*(on_device(getattr(raw, field.name)) for field in fields(raw)))
+    arena = ScratchArena("cpu")
+    arena.overlap = True
+
+    prepared = gated_delta.PreparedGDN(
+        module, {"in_proj_qkvz": weight, "in_proj_ba": weight, "out_proj": weight},
+        on_device(torch.zeros((tokens, hidden), dtype=torch.bfloat16)), scratch,
+        SimpleNamespace(convolution=torch.zeros((1, conv_dim, 3), dtype=torch.bfloat16),
+                        recurrent=torch.zeros((1, value_heads, 128, 128), dtype=torch.float32)),
+        SimpleNamespace(query_start_loc=torch.arange(tokens + 1, dtype=torch.int32),
+                        state_indices=torch.zeros((tokens, 1), dtype=torch.int32),
+                        num_tokens=torch.zeros((), dtype=torch.int32),
+                        num_seqs=torch.zeros((), dtype=torch.int32)),
+        mode="decode", session=SimpleNamespace(), name="gdn", workspace=arena, projection_workspace=arena,
+        partitions=SimpleNamespace(parts=()))
+
+    # The QKV/Z and B/A projections are always prepared; only the captured join depends on the format.
+    assert set(prepared.projections) == {"in_proj_qkvz", "in_proj_ba", "out_proj"}
+    supported = ParallelProjections.supports(prepared.projections["in_proj_qkvz"],
+                                             prepared.projections["in_proj_ba"])
+    assert supported is (quantization == "mxfp8")
+    assert (prepared.parallel_projections is not None) is (quantization == "mxfp8")
+    assert len(joins) == (1 if quantization == "mxfp8" else 0)
+
+
 def test_functional_gdn_uses_runtime_partition_metadata_and_records():
     owner = object.__new__(gated_delta.PreparedGDN)
     owner._functional_requested = owner._functional_ready = owner._has_partitions = True
