@@ -103,6 +103,44 @@ defaults to `min(4, max_concurrency)`; `--language-model-only` omits vision).
   MXFP8 `lm_head` GPU export and serving remain open in
   [docs/TODO.txt](../TODO.txt).
 
+### Qwen3.8 Flash DFlash2
+
+`ignition export MODEL --speculative-method dflash2` prepares a Qwen3.8-Flash-Next
+target with the `incoai/Qwen3.8-Flash-Next-DFlash2` block draft in place of the
+checkpoint's MTP module, through the `qwen38` recipe. `MODEL` is an alias
+(`qwen3.8-flash`), a repository id, or a checkpoint directory; without the
+flag, or a `[defaults] speculative_method = "dflash2"` setting, the same
+`MODEL` prepares MTP proposals. The draft is downloaded at its pinned revision
+`a22a1744` into the Hugging Face hub cache (or `[paths].hub_cache`);
+`--draft-model DIR` loads a folder holding `config.json` and
+`model.safetensors` instead and downloads nothing.
+
+```sh
+.venv/bin/ignition export qwen3.8-flash --speculative-method dflash2 --mtp-draft-tokens 7 --gpus 0
+```
+
+The recipe captures five draft tokens per round by default and up to seven
+with `--mtp-draft-tokens 7`; a package serves at most the draft count it
+captured. The DFlash2 method rejects `--mixed-prefill`, and its packages
+declare no history-draft copy inputs.
+
+`--rope-parameters '{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":262144}'`
+prepares a 1,048,576-token serving context through frequency-only rope
+interpolation of factor 4 anchored at the native 262,144 tokens, as the
+`qwen3.8-flash-yarn4` alias declares. The scaling applies to the target's rotary
+tables; the draft's rotary and its 2048-position rings take positions past
+262,144 unscaled. Serve the package with `--max-context-tokens 1048576`.
+`python -m qualify.dflash2_long_context --image IMAGE --package PACKAGE --publisher-keys KEYS --trust-store STORE --output DIR`
+probes a scaled package with one retrieval prompt past the native context and
+one below it, and records the draft's accepted tokens per round in both buckets
+against a 10 % criterion.
+`python -m qualify.dflash2_draft_sweep --workload WORKLOAD --image IMAGE --package PACKAGE --catalog CATALOG --publisher-keys KEYS --trust-store STORE --output DIR`
+serves one package once per draft count, fixed 0 through 7
+(`--mtp-draft-tokens N --no-mtp-adaptive-verification`) plus the adaptive
+controller, at concurrency 1 and 8 on the frozen speculation workload, and
+tabulates code_edit tokens per second, accepted drafts per round, and
+acceptance rate per count.
+
 ## `qwen38_dense` (`qwen3.8-27b`, `qwen3.8-27b-qad`)
 
 - **Checkpoints (TP1, 262,144-token context, 128-token pages):**

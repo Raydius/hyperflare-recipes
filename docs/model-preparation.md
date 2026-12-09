@@ -156,10 +156,11 @@ alongside universal `ignition` flags (`--max-concurrency`,
 
 ## Official recipe catalog
 
-All 18 recipes registered in
+All 20 recipes registered in
 [`hyperflare_recipes/recipes/__init__.py`](../hyperflare_recipes/recipes/__init__.py)
 (context limits, default capacities, and links to family notes with
-architecture, quirks, and qualification status):
+architecture, quirks, and qualification status: upstream's 18 recipes, plus
+this fork's `muse_glimmer_nvfp4` and `elephant1`):
 
 | Family doc | Recipe (`aliases`) | TP | Context (page) | Defaults (`conc / chunk / spec`) | Vision / LP / Bench | Key recipe-specific flags |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -181,5 +182,7 @@ architecture, quirks, and qualification status):
 | [Ergo](models/ergo.md) | `ergo` (`ergo`, `ergo-mxfp8`) | 4, 8, 16 | 1,048,576 (128) | 8 / 4096 / 8 packed (128, b=64) | N / Y / N | `--no-stream-overlap`, `--native-dense-activations` |
 | [Gemma 4 & Muse Spark](models/gemma4-and-muse.md) | `gemma4` (`gemma-4-{e2b,e4b,12b,26b-a4b,31b}[-nvfp4]`) | 1, 2, 4 | 262,144 (128) | 4 / 4096 / 5 rect (derived) | N / Y / N | `--packed-prefill`, `--mixed-prefill`, `--native-dense-activations` |
 | [Gemma 4 & Muse Spark](models/gemma4-and-muse.md) | `muse_spark` (`muse-spark-open-nvfp4`) | 8 | 262,144 (128) | 4 / 4096 / 7 packed (32, b=64) | N / Y / N | `--native-dense-activations` |
+| [Gemma 4 & Muse Spark](models/gemma4-and-muse.md) | `muse_glimmer_nvfp4` (`muse-glimmer-30b-nvfp4`) | 1 | 1,048,576 (128) | 8 / 4096 / 15 packed (128, 64 graphs) | Y / Y / N | `--draft-model`, `--mtp-draft-tokens` (0-15), `--no-mtp`, `--max-concurrency` (to 16), `--language-model-only`, `--native-dense-activations`, `--prompt-logprobs` |
+| [Elephant-1](models/elephant1.md) | `elephant1` (`elephant-1-9b`) | 1 | 16,384 (128) | 2 / 16,384 / none | N / Y / N | `--max-concurrency` (to 4), `--native-dense-activations`, `--prompt-logprobs`; the trained block mask comes from the contract's block-end marker |
 
 `*` `deepseek41` TP2 requires `--enable-offload` (and explicit SM103 TP1 exists for SM103 preparation). `LP` = `--prompt-logprobs`; `Bench` = `ignition bench` support.
