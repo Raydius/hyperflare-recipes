@@ -198,10 +198,11 @@ alongside universal `ignition` flags (`--max-concurrency`,
 
 ## Official recipe catalog
 
-All 19 recipes registered in
+All 21 recipes registered in
 [`hyperflare_recipes/recipes/__init__.py`](../hyperflare_recipes/recipes/__init__.py)
 (context limits, default capacities, and links to family notes with
-architecture, quirks, and qualification status):
+architecture, quirks, and qualification status: upstream's 19 recipes, plus
+this fork's `muse_glimmer_nvfp4` and `elephant1`):
 
 | Family doc | Recipe (`aliases`) | TP | Context (page) | Defaults (`conc / chunk / spec`) | Vision / LP / Bench | Key recipe-specific flags |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -224,5 +225,7 @@ architecture, quirks, and qualification status):
 | [Ergo](models/ergo.md) | `ergo_parallax` (`ergo-parallax`) | 1 | 1,048,576 (128) | 8 / 4096 / 7 packed (64, b=64) | N / Y / N | SM103 GB300 single-GPU Parallax (`--sm103-split-tier`, `--sm103-config`, `--sm103-split-scale-max-clamp-delta`, `--sm103-split-scale-max-clamped-scales`, `--native-dense-activations`) |
 | [Gemma 4 & Muse Spark](models/gemma4-and-muse.md) | `gemma4` (`gemma-4-{e2b,e4b,12b,26b-a4b,31b}[-nvfp4]`) | 1, 2, 4 | 262,144 (128) | 4 / 4096 / 5 rect (derived) | Y (26B/31B) / Y / N | `--native-dense-activations` |
 | [Gemma 4 & Muse Spark](models/gemma4-and-muse.md) | `muse_spark` (`muse-spark-open-nvfp4`) | 8 | 262,144 (128) | 4 / 4096 / 7 packed (32, b=64) | N / Y / N | `--native-dense-activations` |
+| [Gemma 4 & Muse Spark](models/gemma4-and-muse.md) | `muse_glimmer_nvfp4` (`muse-glimmer-30b-nvfp4`) | 1 | 1,048,576 (128) | 8 / 4096 / 15 packed (128, 64 graphs) | Y / Y / N | `--draft-model`, `--mtp-draft-tokens` (0-15), `--no-mtp`, `--max-concurrency` (to 16), `--language-model-only`, `--native-dense-activations`, `--prompt-logprobs` |
+| [Elephant-1](models/elephant1.md) | `elephant1` (`elephant-1-9b`) | 1 | 16,384 (128) | 2 / 16,384 / none | N / Y / N | `--max-concurrency` (to 4), `--native-dense-activations`, `--prompt-logprobs`; the trained block mask comes from the contract's block-end marker |
 
 `*` `deepseek41` native TP1/TP2 require `--enable-offload` (except resident TP2 with TrellisMX sidecars or explicit SM103 TP1); EXL3 `mul1` checkpoints support resident TP1, TP2, TP3, and TP6 on SM120/SM121 (TP4 excluded by 128-channel Hadamard alignment; presently qualified on SM121 TP2). `LP` = `--prompt-logprobs`; `Bench` = `ignition bench` support.
