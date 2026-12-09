@@ -15,9 +15,6 @@ from safetensors.torch import load_file
 import torch
 
 from b12x.moe import fused_moe
-from b12x.moe._shared.kernels.nvfp4_prefill_direct_pool import (
-    nvfp4_prefill_direct_pool_supported,
-)
 from hyperflare_recipes.components.tiered_moe.ops import (
     _op_embed_prefetch,
     _op_join_predict,
@@ -102,7 +99,7 @@ def supports_direct_pool_nvfp4(
     layout: ExpertSlabLayout,
     device: torch.device,
 ) -> bool:
-    """Return True when layout and b12x support SM120+ direct-pool NVFP4 prefill (decode is probed per layer)."""
+    """Return True when layout and b12x support SM120+ direct-pool NVFP4 (gates both prefill and decode; each layer also probes its own geometry)."""
     hidden = int(config.hidden_size)
     inter = int(config.intermediate_size)
     csf_resident = bool(getattr(layout, "csf_resident_scales", False))
@@ -115,7 +112,7 @@ def supports_direct_pool_nvfp4(
     w13_layout = str(getattr(impl_plan, "w13_layout", "w13"))
     probe_kwargs: dict[str, Any] = {"csf_inline_scales": True} if csf_resident else {}
     return bool(
-        nvfp4_prefill_direct_pool_supported(
+        fused_moe.nvfp4_prefill_direct_pool_supported(
             k=hidden,
             inter=inter,
             m=16,
