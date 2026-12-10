@@ -5,15 +5,15 @@ This fork carries local recipes and recipe changes on top of
 It is the recipes half of the Raydius Flare fork; the core half is
 [Raydius/flare-local-inference](https://github.com/Raydius/flare-local-inference).
 
-- **Base:** upstream recipes `6c89721e`, installed with upstream core
-  `de91bf16a`, two commits past core's `v0.6.2` tag. The release is `v0.6.2-r1`. `main`
+- **Base:** upstream recipes `8ce927aa`, installed with upstream core
+  `86018cf1`, one commit past core's `v0.7.3` tag. The release is `v0.7.3-r1`. `main`
   mirrors upstream unchanged and `deploy` carries the fork's commits.
 - **Core commit:** `pyproject.toml` names `ignition` by the core fork's URL and
   one exact commit, and `uv.lock` records it for `ignition` and
   `flare-heliopause`. A release carries the same tag, `vMAJOR.MINOR.PATCH-rN`,
   in both forks, and this fork's tagged commit locks the core fork's tagged commit.
-- **FlashInfer:** upstream `local-inference-lab/flashinfer` `d28de1fe`, the
-  revision upstream recipes `6c89721e` locks over core's pin; the fork carries no FlashInfer change.
+- **FlashInfer:** upstream `local-inference-lab/flashinfer` `de3a55e7`, the
+  revision core `86018cf1` pins and both forks lock; the fork carries no FlashInfer change.
 - **Workflow:** the core fork's
   [FORK.md](https://github.com/Raydius/flare-local-inference/blob/deploy/FORK.md)
   specifies the branch model, the mirror sync, and the move to a newer upstream
@@ -24,8 +24,8 @@ It is the recipes half of the Raydius Flare fork; the core half is
 
 ## Patches in this repository
 
-Each verdict is judged against upstream recipes `6c89721e` installed with core
-`de91bf16a`. "Kept" and "adapted" patches are absent from upstream;
+Each verdict is judged against upstream recipes `8ce927aa` installed with core
+`86018cf1`. "Kept" and "adapted" patches are absent from upstream;
 an adapted patch was also fitted to an upstream mechanism on this base.
 
 | Patch | Paths | Verdict |
@@ -36,9 +36,9 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 | `--draft-model` folder for `qwen38` and Muse Glimmer | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/recipe.py` | Adapted: upstream `8ce927aa` declares no `--draft-model` group and `qwen38` always downloads the pinned draft (`recipes/qwen38/draft_config.py:8,47`), so `ignition export <qwen38 dir> --draft-model /tmp/d` exits 2 with "unrecognized arguments" there, where the fork's help for the same directory names `--draft-model DIR`; the group takes its method list from the recipe (`parameters.py:803-815`, `recipes/qwen38/recipe.py:115`), the rebuild record holds the folder's name, and a method outside that list is refused (`parameters.py:833`) |
 | Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Adapted: upstream `8ce927aa` carries none of these tools; removed `--history-drafts` from the DFlash2 and passkey qualification drivers (`acf461d8`) |
 | Steering sidecar for Qwen3.8 (`--steering-sidecar`) | | Retired: dropped during the move to upstream recipes `8ce927aa` (2026-12-09), superseded by upstream `458ff567` (#108), which adds `hyperflare_recipes/components/steering.py` (277 lines), `hyperflare_recipes/recipes/qwen38/steering.py` (94), the `--steering-sidecar` flag (`recipes/qwen38/recipe.py:144`) and `tests/recipes/test_steering_sidecar.py` (1696 lines, 19 tests) for `qwen38` and `deepseek41`, including the row-sharded DMA prefill paths the fork's decoder refused; those three files on `deploy` are upstream's blobs, so the fork keeps no steering code or test, and no steered core has been exported or served |
-| DSpark drafting and DaisyRose-27B in the dense Qwen recipe (`--speculative-method dspark`, alias `daisyrose-27b`) | | Retired: dropped by operator decision (2026-12-06) because Qwen3.8-27B dense checkpoint optimizations are no longer pursued; `qwen38_dense` (`bootstrap.py`, `config.py`, `contract.py`, `pool.py`, `recipe.py`, `weights.py`) and shared components (`rotary.py`, `dflash2_weights.py`, `dflash2.py`) revert to upstream `6c89721e` while `qwen38_dense/decoder.py` keeps the three Elephant-1 hooks |
+| DSpark drafting and DaisyRose-27B in the dense Qwen recipe (`--speculative-method dspark`, alias `daisyrose-27b`) | | Retired: dropped by operator decision (2026-12-06) because Qwen3.8-27B dense checkpoint optimizations are no longer pursued; `qwen38_dense` (`bootstrap.py`, `config.py`, `contract.py`, `pool.py`, `recipe.py`, `weights.py`) and shared components (`rotary.py`, `dflash2_weights.py`, `dflash2.py`) equal the upstream `8ce927aa` blobs while `qwen38_dense/decoder.py` keeps the three Elephant-1 hooks |
 | YaRN context for the dense Qwen recipe | | Retired: dropped by operator decision (2026-12-06) alongside dense DSpark; upstream `qwen38_dense` serves its native 262,144-token context while config-driven YaRN stays available upstream on `qwen38` |
-| GDN recovery binds b12x's short-conv kernel getter | | Retired: upstream `6c89721e`'s `components/gdn_recovery.py` binds the kernel whether b12x exports a JIT function or a getter |
+| GDN recovery binds b12x's short-conv kernel getter | | Retired: upstream `8ce927aa`'s `components/gdn_recovery.py` binds the kernel whether b12x exports a JIT function or a getter |
 | History drafts on the parallel-draft round | | Retired: upstream `1bd120f8` (#94) and core `c146d7be6` (#620) removed history drafts and copy buffers; fork removed `--history-drafts` from its qualification drivers in `acf461d8` |
 | `qwen3.8-flash-yarn4` and rope-scaled Flash Next rotary tables | | Retired: upstream `8ba8b287` takes the Flash Next YaRN from the checkpoint's configuration with the attention factor; a checkpoint directory carrying the model card's YaRN block replaces the alias |
 | Image input for the dense Qwen recipe | | Retired: upstream `32009ad1` prepares the dense vision encoder |
@@ -47,12 +47,13 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 
 Qualification on this base: in the preparation image built from this commit pair's code
 (CPU-only, `--locked`), the suite `pytest tests -q` adds zero failing test IDs over upstream
-recipes `6c89721e` installed against core `de91bf16a` (4,865 passed, 174 failed, 58 errors,
-3,850 skipped vs baseline 4,539 passed, 178 failed, 58 errors, 3,653 skipped). With the Muse
-Glimmer checkpoint's configuration mounted, the recipe's CPU tests pass (66 passed; 9 skipped
-need a GPU or the DFlash2 checkpoint). No cores were exported or served on `v0.6.2-r1`; the
-served checks in `qualify/results/v0.4.1-r1/` are from `v0.4.1-r1`. The GPU tests, exports
-and measurements that have not run on this base are listed in [docs/TODO.txt](docs/TODO.txt).
+recipes `8ce927aa` installed against core `86018cf1` — 16 failed, 5,995 passed, 4,689 skipped,
+against the baseline's 16 failed, 5,776 passed, 4,660 skipped — and the collected-ID diff names
+only the three `--history-drafts` cases the fork deleted before the move. The checkpoint-backed
+and GPU cases skipped: no Muse Glimmer or DFlash2 checkpoint was mounted, and the containers are
+CPU-only. No cores were exported or served on `v0.7.3-r1`; the served checks in
+`qualify/results/v0.4.1-r1/` are from `v0.4.1-r1`. The GPU tests, exports and measurements that
+have not run on this base are listed in [docs/TODO.txt](docs/TODO.txt).
 
 ---
 
