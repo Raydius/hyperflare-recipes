@@ -502,7 +502,7 @@
     configuration, and `qualify/elephant1_decision_parity.py` has not compared a
     core of this base with the vendor runtime.
 
-[ ] Export an Elephant-1 core with `--prompt-logprobs` on 6c89721e. The
+[ ] Export an Elephant-1 core with `--prompt-logprobs` on 8ce927aa. The
     recipe declares `PromptLogprobsParameters`, and a CPU test shows the flag
     reaches the bootstrap's `PromptScoring`; no core with scored prefill graphs
     has been exported or served on this base.
@@ -535,10 +535,10 @@
     row-major scales the earlier core `gb202-tp1-202611161942` held.
 
 [ ] Run FlashInfer's Gated DeltaNet prefill and decode tests at Elephant-1's
-    geometry (16 key heads, 32 value heads) on the locked revision d28de1fe,
+    geometry (16 key heads, 32 value heads) on the locked revision de3a55e7,
     whose operators accept two value heads per key head (upstream #215,
     adb09a827), and prepare an Elephant-1 core from an environment synchronized
-    from the lock alone. Neither has run on d28de1fe. Remove this entry when
+    from the lock alone. Neither has run on de3a55e7. Remove this entry when
     both pass.
 
 [ ] Run the GPU checks of the shared changes the Elephant-1 recipe made to
@@ -573,7 +573,7 @@
     6 of 6 cells at 200k and 1,000k prompt tokens and needle depths 0.1, 0.5 and
     0.9 (`qualify/results/v0.4.1-r1/qwen-passkey/`), as earlier cores did
     (`qualify/results/yarn4-passkey/`, `yarn-config/`); it has not been rerun on
-    `v0.6.2-r1`.
+    `v0.7.3-r1`.
 
 [ ] Retire the manual `_NATIVE_JITS` registrations in
     `hyperflare_recipes/components/moe_sm103.py` and
@@ -582,13 +582,13 @@
     those kernels into retention reclaim, which other kernels of this repository
     do not get.
 
-[ ] Run the fork's GPU and checkpoint tests on upstream recipes 6c89721e with
-    core de91bf16a. No recipe GPU test has run on this base; in the CPU step 9
-    run of `pytest tests -q`, 3,817 tests skipped (including fork-added GPU and
+[ ] Run the fork's GPU and checkpoint tests on upstream recipes 8ce927aa with
+    core 86018cf1. No recipe GPU test has run on this base; in the CPU step 9
+    run of `pytest tests -q`, 4,689 tests skipped (including fork-added GPU and
     checkpoint cases under `tests/recipes/muse_glimmer_nvfp4/`,
     `tests/recipes/test_elephant1_attention.py`, `tests/components/test_nvfp4_body.py`,
     and `tests/reference/test_qwen38_dflash2.py`). None of the fork's `qualify/`
-    tools have run on `v0.6.2-r1`.
+    tools have run on `v0.7.3-r1`.
 
 [ ] Supply chat templates for the fork recipes' template-patch tests.
     `tests/preparation/test_template_patches.py` reads
