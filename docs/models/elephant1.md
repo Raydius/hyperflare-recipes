@@ -46,9 +46,9 @@ model was not trained for. Only Helios applies the mask: `ignition debug-serve
 causally, without an error.
 
 Preparation needs FlashInfer Gated DeltaNet prefill and decode operators that
-accept two value heads per key head. `d28de1fe` took that ratio in
-local-inference-lab/flashinfer#215 and is an ancestor of the FlashInfer
-revision upstream pins, so the locked source meets the requirement;
+accept two value heads per key head. The locked revision `de3a55e7`, which core
+`86018cf1` pins and both forks lock, carries that ratio: #215 (`adb09a827`) is an
+ancestor of it, so the locked source meets the requirement.
 [the follow-up list](../TODO.txt) tracks running FlashInfer's own Gated
 DeltaNet tests at Elephant-1's geometry on it.
 
