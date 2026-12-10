@@ -69,7 +69,10 @@ def test_dflash_catalog_covers_width_one_and_the_full_sixteen_token_block(tmp_pa
         assert (batch, 1, batch) in shapes
         assert (batch, 16, batch * 16) in shapes
     assert all(width in (1, 16) and packed <= 64 for _, width, packed in shapes)
-    assert (4, 16, 64) in shapes and (4, 16, 5) in shapes
+    # The packed ladder opens each batch at a tile-aligned canonical row count, not at one row per
+    # live draft: batch four starts at six rows, and its ladder ends at the 64-row capacity.
+    four = sorted(packed for batch, width, packed in shapes if batch == 4 and width == 16)
+    assert four[0] == 6 and four[-1] == 64 and all(nxt <= 2 * cur for cur, nxt in zip(four, four[1:]))
     assert config.decode_tokens == config.decode_samples == 64
     assert config.completion_token_capacity == 16
     # The budget bounds the packed width-16 rounds; width-one rounds per batch ride outside it.
@@ -91,7 +94,12 @@ def test_dflash_catalog_keeps_full_depth_through_eight_requests_and_shares_rows_
     shapes = config.speculative_round_shapes
     assert (RECIPE.concurrency, RECIPE.max_concurrency, rows) == (8, 16, 128)
     assert {batch for batch, _, _ in shapes} == set(batches) and all((batch, 1, batch) in shapes for batch in batches)
-    assert (8, 16, 128) in shapes and (max_active, 16, max_active + 1) in shapes and (max_active, 16, 128) in shapes
+    busiest = sorted(packed for batch, width, packed in shapes if batch == max_active and width == 16)
+    # The busiest batch keeps the full 128-row block, and its ladder starts within one doubling of
+    # its live drafts so a 16-token round never pads to rows it cannot fill.
+    assert (8, 16, 128) in shapes and (max_active, 16, 128) in shapes
+    assert max_active < busiest[0] <= 2 * max_active
+    assert all(nxt <= 2 * cur for cur, nxt in zip(busiest, busiest[1:]))
     assert all(packed <= 128 for _, _, packed in shapes)
     assert len([shape for shape in shapes if shape[1] == 16]) <= config.speculative_graph_budget == 64
     # Target rows share the 128-row capacity; sampled rows are one per request and width.
@@ -107,7 +115,7 @@ def test_recipe_prepare_runs_in_process_on_one_gpu(monkeypatch, tmp_path):
         PreparationConfig=lambda **options: SimpleNamespace(**options),
         prepare=lambda snapshot, config, **options: captured.update(config=config, **options) or config))
     params = _parameters(speculation=False, lock_gpu_clocks=True, autotune_effort="off")
-    plan = SimpleNamespace(world_size=1, speculation=None, parameters=params, tuning_replica=None,
+    plan = SimpleNamespace(recipe=RECIPE, world_size=1, speculation=None, parameters=params, tuning_replica=None,
         declared_context=131072, snapshots=2, costs=SimpleNamespace(state_row_bytes=1 << 20),
         headroom_bytes=1 << 30, reserve_bytes=1 << 30, hub_cache=tmp_path)
     storage = object()
