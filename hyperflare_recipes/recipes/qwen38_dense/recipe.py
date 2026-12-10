@@ -11,6 +11,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ignition.declaration import Checkpoint, RankCosts, RankUsage, Recipe, SamplingDefaults, SamplingRange
+from ignition.errors import UsageError
 from ignition.parameters import (
     MixedPrefillParameters,
     ParameterContext,
