@@ -245,35 +245,11 @@ def test_qwen38_prefill_absorption_passes_mrope_and_validated_lengths():
     assert written[-1][2].tolist() == [-1, -1, -1, -1]
 
 
-def test_dflash_rejects_context_above_draft_limit(tmp_path):
-    from dataclasses import replace
-    import json
-    from ignition import planning
-    from ignition.errors import UsageError
-    from hyperflare_recipes.recipes.qwen38.geometry import QWEN4_35B_GEOMETRY
-    from hyperflare_recipes.recipes.qwen38.recipe import inspect_replacement
-
-    base_params = PreparationConfig().parameters
-    dflash_params = replace(base_params, speculation=replace(RECIPE.speculation, method="dflash2"))
-    with pytest.raises(ValueError, match="max_position_embeddings 262,144"):
-        PreparationConfig(parameters=dflash_params, draft_snapshot=Path("draft"), context=524288)
-    qwen4_cfg = PreparationConfig(parameters=dflash_params, draft_snapshot=Path("draft"),
-                                  geometry=QWEN4_35B_GEOMETRY, context=524288)
-    assert qwen4_cfg.context == 524288
-
-    yarn = {"mrope_interleaved": True, "mrope_section": [11, 11, 10], "partial_rotary_factor": 0.25,
-            "rope_theta": 10000000, "rope_type": "yarn", "factor": 4.0, "original_max_position_embeddings": 262144}
-    (tmp_path / "config.json").write_text(json.dumps({"text_config": {"rope_parameters": yarn}}))
-    scaled = inspect_replacement(tmp_path, RECIPE.checkpoints[0])
-    gpu = planning.Gpu(0, "GPU", "GPU-0", 192 << 30, 188 << 30, (12, 0))
-    with pytest.raises(UsageError, match="max_position_embeddings 262,144"):
-        planning.plan(RECIPE, scaled, (gpu,), selected=(0,),
-                      parameters=replace(RECIPE.parameters, max_concurrency=1,
-                                         speculation=replace(RECIPE.speculation, method="dflash2")))
-
+def test_dflash_rejects_context_above_draft_limit():
+    """Shared DFlash2Config.validate_context still enforces declared draft max_position_embeddings."""
+    import copy
     from hyperflare_recipes.components.dflash2_geometry import DFlash2Config
     from hyperflare_recipes.recipes.qwen38.draft_config import EXPECTED
-    import copy
 
     raw = dict(model_type="qwen3", architectures=["DFlash2DraftModel"], hidden_act="silu",
                dtype="bfloat16", attention_bias=False, attention_dropout=0., tie_word_embeddings=False,
@@ -282,6 +258,39 @@ def test_dflash_rejects_context_above_draft_limit(tmp_path):
                                            target_layers=48, expected=EXPECTED)
     with pytest.raises(ValueError, match="max_position_embeddings 262,144"):
         draft_config.validate_context(524288)
+
+
+def test_dflash_allows_yarn_context_above_draft_limit(tmp_path):
+    """Qwen3.8 DFlash2 pairs with YaRN-scaled target contexts up to 1,048,576 tokens."""
+    from dataclasses import replace
+    import json
+    from ignition import planning
+    from hyperflare_recipes.recipes.qwen38.geometry import QWEN4_35B_GEOMETRY
+    from hyperflare_recipes.recipes.qwen38.recipe import inspect_replacement
+
+    base_params = PreparationConfig().parameters
+    dflash_params = replace(base_params, speculation=replace(RECIPE.speculation, method="dflash2"))
+    for context in (524288, 1048576):
+        cfg = PreparationConfig(parameters=dflash_params, draft_snapshot=Path("draft"), context=context)
+        assert cfg.context == context
+    with pytest.raises(ValueError, match="1048576"):
+        PreparationConfig(parameters=dflash_params, draft_snapshot=Path("draft"), context=1048576 + 64)
+
+    qwen4_cfg = PreparationConfig(parameters=dflash_params, draft_snapshot=Path("draft"),
+                                  geometry=QWEN4_35B_GEOMETRY, context=524288)
+    assert qwen4_cfg.context == 524288
+
+    gpu = planning.Gpu(0, "GPU", "GPU-0", 192 << 30, 188 << 30, (12, 0))
+    for factor, expected_context in ((2.0, 524288), (4.0, 1048576)):
+        yarn = {"mrope_interleaved": True, "mrope_section": [11, 11, 10], "partial_rotary_factor": 0.25,
+                "rope_theta": 10000000, "rope_type": "yarn", "factor": factor,
+                "original_max_position_embeddings": 262144}
+        (tmp_path / "config.json").write_text(json.dumps({"text_config": {"rope_parameters": yarn}}))
+        scaled = inspect_replacement(tmp_path, RECIPE.checkpoints[0])
+        plan = planning.plan(RECIPE, scaled, (gpu,), selected=(0,),
+                             parameters=replace(RECIPE.parameters, max_concurrency=1,
+                                                speculation=replace(RECIPE.speculation, method="dflash2")))
+        assert plan.context == expected_context
 
 
 def test_pinned_flash_next_dflash2_config_parses_with_expected_profile(tmp_path):
