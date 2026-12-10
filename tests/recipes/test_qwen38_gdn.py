@@ -21,6 +21,7 @@ from hyperflare_recipes.components.gated_delta import (
     GDNScratch,
     GDNState,
     PreparedGDN,
+    _aligned_qkvzba_dim,
     _validate_geometry,
 )
 from hyperflare_recipes.recipes.qwen38.weights import QwenWeightLoader
@@ -66,8 +67,11 @@ def test_gdn_scratch_columns_follow_head_counts(key_heads, value_heads, world_si
     # Q/K/V and Z are adjacent columns of one projection output; beta precedes alpha.
     assert scratch.projected_qkv.data_ptr() == scratch.projected_qkvz.data_ptr()
     assert scratch.z.data_ptr() == scratch.projected_qkvz.data_ptr() + 2 * (2 * key + value)
-    stride = 2 * key + 2 * value + (2 * heads if pack_ba else 0)
-    assert scratch.projected_qkvz.stride() == (stride, 1)
+    # A packed row carries beta and alpha after qkvz and the component aligns it up; an unpacked
+    # row is exactly the qkvz width.
+    qkvz_columns = 2 * key + 2 * value
+    expected = _aligned_qkvzba_dim(qkvz_columns, 2 * heads) if pack_ba else qkvz_columns
+    assert scratch.projected_qkvz.stride() == (expected, 1)
     if pack_ba:
         assert scratch.projected_ba.data_ptr() == scratch.projected_qkvz.data_ptr() + 2 * (2 * key + 2 * value)
 
