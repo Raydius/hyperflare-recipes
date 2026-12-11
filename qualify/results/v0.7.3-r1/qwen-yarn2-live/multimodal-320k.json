@@ -1,0 +1,84 @@
+{
+  "buckets": [
+    {
+      "case": "long-services-img-4803",
+      "prompt_tokens": 320020,
+      "cached_tokens": 0,
+      "multimodal_tokens": {
+        "image": 196
+      },
+      "generated_tokens": 198,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 19.623900651,
+      "output_tokens_per_second": 10.089737179234561,
+      "isolated": true,
+      "retrieval": {
+        "passed": true,
+        "missing": {}
+      },
+      "expected_values": {
+        "service-0007": {
+          "timeout_ms": "1050",
+          "retry_limit": "3",
+          "owner": "team-07"
+        },
+        "service-2401": {
+          "timeout_ms": "1150",
+          "retry_limit": "1",
+          "owner": "team-04"
+        },
+        "service-4802": {
+          "timeout_ms": "950",
+          "retry_limit": "2",
+          "owner": "team-08"
+        }
+      },
+      "offered_drafts": 329,
+      "accepted_drafts": 151,
+      "speculative_rounds": 48,
+      "accepted_per_round": 3.1458333333333335,
+      "acceptance_rate": 0.45896656534954405,
+      "rounds_by_shape": [
+        {
+          "batch": 1,
+          "width": 8,
+          "rounds": 48,
+          "gpu_nanoseconds": 556007744,
+          "emitted_tokens": 197,
+          "offered_drafts": 329,
+          "accepted_drafts": 151
+        }
+      ],
+      "drafts_by_source": {
+        "mtp": {
+          "offered": 329,
+          "accepted": 151
+        }
+      },
+      "target_tokens": 320000,
+      "visual_check": {
+        "passed": true,
+        "expected_colors": [
+          "red",
+          "blue"
+        ],
+        "missing_colors": [],
+        "image_tokens": 196,
+        "image_tokens_ok": true,
+        "text_tokens": 319824,
+        "text_exceeds_native": true
+      }
+    }
+  ],
+  "sub_native_baseline": null,
+  "past_native_ratios": {},
+  "past_native_minimum": null,
+  "criterion": 0.9,
+  "retrieval_passed": true,
+  "visual_passed": true,
+  "all_isolated": true,
+  "past_native_exceeds_native_context": true,
+  "criterion_met": true
+}
