@@ -136,7 +136,17 @@ tables; the draft's rotary and its 2048-position rings take positions past
 `python -m qualify.dflash2_long_context --image IMAGE --package PACKAGE --publisher-keys KEYS --trust-store STORE --output DIR`
 probes a scaled package with one retrieval prompt past the native context and
 one below it, and records the draft's accepted tokens per round in both buckets
-against a 10 % criterion.
+against a 10 % criterion. Passing `--base-url URL --model-id ID` targets an
+already-running server with `/metrics` idle and single-request isolation,
+`--lengths L1,L2,...` runs a descending multi-length sustained acceptance sweep,
+and `--prepend-image` prepends a deterministic `448×448` two-half PNG (`196`
+Qwen image tokens, non-zero M-RoPE `rope_delta`) to check multimodal grounding
+and past-262k acceptance together. On `v0.7.3-r1`, the live 2× YaRN DFlash2 core
+(`Qwen3.6`, `524,288` context) recorded 15/15 passkey and 15/15 four-hop
+tracking (`8k–500k`), `500k/200k` acceptance ratio `0.928` (`320k/200k` `1.216`,
+with `service-3752` `owner` missed at `500k` under `temperature=1.0, top_k=20`),
+and a passing multimodal `320k` probe (`3.15` accepted/round, `45.9%` acceptance)
+under `qualify/results/v0.7.3-r1/qwen-yarn2-live/`.
 `python -m qualify.dflash2_draft_sweep --workload WORKLOAD --image IMAGE --package PACKAGE --catalog CATALOG --publisher-keys KEYS --trust-store STORE --output DIR`
 serves one package once per draft count, fixed 0 through 7
 (`--mtp-draft-tokens N --no-mtp-adaptive-verification`) plus the adaptive

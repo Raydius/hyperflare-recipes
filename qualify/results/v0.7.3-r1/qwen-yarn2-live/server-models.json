@@ -1,0 +1,80 @@
+{
+    "object": "list",
+    "data": [
+        {
+            "id": "Qwen3.6",
+            "object": "model",
+            "created": 1796887055,
+            "owned_by": "local",
+            "root": "ckpt",
+            "parent": null,
+            "max_model_len": 524288,
+            "permission": [
+                {
+                    "id": "modelperm-1796887055-0",
+                    "object": "model_permission",
+                    "created": 1796887055,
+                    "allow_create_engine": false,
+                    "allow_sampling": true,
+                    "allow_logprobs": true,
+                    "allow_search_indices": false,
+                    "allow_view": true,
+                    "allow_fine_tuning": false,
+                    "organization": "*",
+                    "group": null,
+                    "is_blocking": false
+                }
+            ],
+            "flare": {
+                "vocab_size": 248320,
+                "max_top_logprobs": 20,
+                "max_concurrency": 16,
+                "prefill_chunk_size": 4096,
+                "default_max_tokens": 524288,
+                "sampling_defaults": {
+                    "seed": 0,
+                    "temperature": 1.0,
+                    "top_p": 0.949999988079071,
+                    "min_p": 0.0,
+                    "repetition_penalty": 1.0,
+                    "presence_penalty": 0.0,
+                    "frequency_penalty": 0.0,
+                    "top_k": 20
+                },
+                "thinking_token_budget": null,
+                "sampling_ranges": {
+                    "temperature": {
+                        "min": 0.699999988079071,
+                        "max": 1.0
+                    },
+                    "top_k": null,
+                    "top_p": {
+                        "min": 0.800000011920929,
+                        "max": 0.949999988079071
+                    },
+                    "min_p": null,
+                    "repetition_penalty": null,
+                    "presence_penalty": {
+                        "min": 0.0,
+                        "max": 2.0
+                    },
+                    "frequency_penalty": null
+                },
+                "core_parameters": [],
+                "max_images_per_prompt": 524288,
+                "max_image_tokens_per_prompt": 524288,
+                "image_feature_window_tokens": 16384,
+                "max_image_tokens_per_image": 4096,
+                "max_image_pixels": 67108864,
+                "max_image_bytes": 33554432,
+                "input_modalities": [
+                    "text",
+                    "image"
+                ],
+                "output_modalities": [
+                    "text"
+                ]
+            }
+        }
+    ]
+}

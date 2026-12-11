@@ -568,12 +568,22 @@
 [ ] Qualify Flash Next YaRN long-context serving: measure the extended
     score-workspace chunking and graph bytes, and validate image requests and
     speculation past the native 262,144-token context against native-quality
-    baselines. Passkey retrieval was measured on `v0.4.1-r1` (`qualify/long_context_passkey.py`):
-    the served DFlash2 A16 core exported from a YaRN checkpoint directory passed
-    6 of 6 cells at 200k and 1,000k prompt tokens and needle depths 0.1, 0.5 and
-    0.9 (`qualify/results/v0.4.1-r1/qwen-passkey/`), as earlier cores did
-    (`qualify/results/yarn4-passkey/`, `yarn-config/`); it has not been rerun on
-    `v0.7.3-r1`.
+    baselines (plus SM103 and TP>1). On `v0.7.3-r1`, live-server probes against
+    core `gb202-tp1-202612100716` (`local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD`
+    with pinned `incoai/Qwen3.8-Flash-Next-DFlash2` draft, 2x YaRN `config.json`
+    override, served as `Qwen3.6` at `524,288` context, fixed-width-8 DFlash2,
+    no steering sidecar; `qualify/results/v0.7.3-r1/qwen-yarn2-live/`) passed
+    15/15 passkey retrieval and 15/15 four-hop variable tracking across
+    `8k-500k`, met the 0.90 past-native acceptance ratio (`500k/200k` 0.928,
+    `320k/200k` 1.216, all 4 buckets isolated; catalog retrieval passed at
+    `320k`/`200k`/`10k` and missed `service-3752` `owner` at `500k` under
+    `temperature=1.0, top_k=20`), and passed multimodal `320k` (`196` image
+    tokens, `319,824` text tokens, `visual_check.passed: true`, `retrieval.passed: true`,
+    `3.15` accepted/round, `45.9%` acceptance). Earlier 4x YaRN passkey runs
+    remain under `qualify/results/v0.4.1-r1/qwen-passkey/`,
+    `qualify/results/yarn4-passkey/`, and `qualify/results/yarn-config/`.
+    Native 262k / YaRN+MTP A/B comparison on `v0.7.3-r1`, score-workspace
+    chunking/graph-byte measurements, SM103, and TP>1 remain unrun.
 
 [ ] Retire the manual `_NATIVE_JITS` registrations in
     `hyperflare_recipes/components/moe_sm103.py` and
@@ -587,8 +597,11 @@
     run of `pytest tests -q`, 4,689 tests skipped (including fork-added GPU and
     checkpoint cases under `tests/recipes/muse_glimmer_nvfp4/`,
     `tests/recipes/test_elephant1_attention.py`, `tests/components/test_nvfp4_body.py`,
-    and `tests/reference/test_qwen38_dflash2.py`). None of the fork's `qualify/`
-    tools have run on `v0.7.3-r1`.
+    and `tests/reference/test_qwen38_dflash2.py`). Among the fork's `qualify/`
+    tools, only `qualify/dflash2_long_context.py` and
+    `qualify/long_context_passkey.py` have run on `v0.7.3-r1` (against the live
+    Qwen3.8 2x YaRN core under `qualify/results/v0.7.3-r1/qwen-yarn2-live/`);
+    the remaining `qualify/` tools have not run on `v0.7.3-r1`.
 
 [ ] Supply chat templates for the fork recipes' template-patch tests.
     `tests/preparation/test_template_patches.py` reads

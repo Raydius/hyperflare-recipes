@@ -35,7 +35,7 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 | Elephant-1 trained block mask, prepared side | `hyperflare_recipes/recipes/elephant1/attention.py`, `contract.py` | Kept |
 | `--draft-model` folder for `qwen38` and Muse Glimmer | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/recipe.py` | Adapted: upstream `8ce927aa` declares no `--draft-model` group and `qwen38` always downloads the pinned draft (`recipes/qwen38/draft_config.py:8,47`), so `ignition export <qwen38 dir> --draft-model /tmp/d` exits 2 with "unrecognized arguments" there, where the fork's help for the same directory names `--draft-model DIR`; the group takes its method list from the recipe (`parameters.py:803-815`, `recipes/qwen38/recipe.py:115`), the rebuild record holds the folder's name, and a method outside that list is refused (`parameters.py:833`) |
 | YaRN-scaled `qwen38` contexts with DFlash2 (`> 262,144` up to `1,048,576`) | `hyperflare_recipes/recipes/qwen38/recipe.py`, `hyperflare_recipes/recipes/qwen38/bootstrap.py`, `docs/models/qwen38.md` | Kept: upstream `ddf4c768` (#164) rejects `qwen38` DFlash2 contexts above the draft checkpoint's declared `max_position_embeddings` (262,144) in planning (`recipe.py`) and preparation (`bootstrap.py`), even though all five DFlash2 draft layers use 2,048-position sliding-window rings and compute rotary angles on the fly from temporal positions; this fork keeps `DFlash2Config.validate_context` intact in `components/dflash2_geometry.py` and removes the three `qwen38` rejections so YaRN 2×/4× checkpoints pair with DFlash2 (empirically verified at 1M context in `qualify/results/yarn4-passkey/dflash2-yarn4.json` and `qualify/results/dflash2-paths-c16/`) |
-| Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Adapted: upstream `8ce927aa` carries none of these tools; removed `--history-drafts` from the DFlash2 and passkey qualification drivers (`acf461d8`) |
+| Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Adapted: upstream `8ce927aa` carries none of these tools; removed `--history-drafts` from the DFlash2 and passkey qualification drivers (`acf461d8`), and added `--base-url`, `--lengths`, `--prepend-image`, and `/metrics` isolation to `qualify/dflash2_long_context.py` |
 | Steering sidecar for Qwen3.8 (`--steering-sidecar`) | | Retired: dropped during the move to upstream recipes `8ce927aa` (2026-12-09), superseded by upstream `458ff567` (#108), which adds `hyperflare_recipes/components/steering.py` (277 lines), `hyperflare_recipes/recipes/qwen38/steering.py` (94), the `--steering-sidecar` flag (`recipes/qwen38/recipe.py:144`) and `tests/recipes/test_steering_sidecar.py` (1696 lines, 19 tests) for `qwen38` and `deepseek41`, including the row-sharded DMA prefill paths the fork's decoder refused; those three files on `deploy` are upstream's blobs, so the fork keeps no steering code or test, and no steered core has been exported or served |
 | DSpark drafting and DaisyRose-27B in the dense Qwen recipe (`--speculative-method dspark`, alias `daisyrose-27b`) | | Retired: dropped by operator decision (2026-12-06) because Qwen3.8-27B dense checkpoint optimizations are no longer pursued; `qwen38_dense` (`bootstrap.py`, `config.py`, `contract.py`, `pool.py`, `recipe.py`, `weights.py`) and shared components (`rotary.py`, `dflash2_weights.py`, `dflash2.py`) equal the upstream `8ce927aa` blobs while `qwen38_dense/decoder.py` keeps the three Elephant-1 hooks |
 | YaRN context for the dense Qwen recipe | | Retired: dropped by operator decision (2026-12-06) alongside dense DSpark; upstream `qwen38_dense` serves its native 262,144-token context while config-driven YaRN stays available upstream on `qwen38` |
@@ -52,9 +52,17 @@ recipes `8ce927aa` installed against core `86018cf1` — 16 failed, 5,995 passed
 against the baseline's 16 failed, 5,776 passed, 4,660 skipped — and the collected-ID diff names
 only the three `--history-drafts` cases the fork deleted before the move. The checkpoint-backed
 and GPU cases skipped: no Muse Glimmer or DFlash2 checkpoint was mounted, and the containers are
-CPU-only. No cores were exported or served on `v0.7.3-r1`; the served checks in
-`qualify/results/v0.4.1-r1/` are from `v0.4.1-r1`. The GPU tests, exports and measurements that
-have not run on this base are listed in [docs/TODO.txt](docs/TODO.txt).
+CPU-only. On `v0.7.3-r1`, the live 2× YaRN Qwen3.8 DFlash2 core (`Qwen3.6`, `524,288` context,
+fixed-width-8 DFlash2, no steering sidecar) was probed under `qualify/results/v0.7.3-r1/qwen-yarn2-live/`:
+passkey retrieval passed 15/15 and four-hop variable tracking passed 15/15 (`8k–500k`), sustained
+acceptance stayed within criterion (`500k/200k` ratio `0.928`, `320k/200k` ratio `1.216`, all 4
+buckets isolated; catalog retrieval passed at `320k`/`200k`/`10k` and missed `service-3752` `owner`
+at `500k` under `temperature=1.0, top_k=20`), and multimodal `320k` (`196` image tokens, `319,824`
+text tokens) passed visual grounding, retrieval, and isolation (`3.15` accepted/round, `45.9%`
+acceptance). Muse Glimmer and Elephant-1 have not been exported or served on `v0.7.3-r1` (earlier
+served checks in `qualify/results/v0.4.1-r1/` are from `v0.4.1-r1`), and native-core A/B, SM103,
+and TP>1 checks remain open. The GPU tests, exports and measurements that have not run on this base
+are listed in [docs/TODO.txt](docs/TODO.txt).
 
 ---
 
