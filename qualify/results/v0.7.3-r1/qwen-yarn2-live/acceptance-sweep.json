@@ -1,0 +1,248 @@
+{
+  "buckets": [
+    {
+      "case": "long-services-7504",
+      "prompt_tokens": 499524,
+      "cached_tokens": 0,
+      "multimodal_tokens": null,
+      "generated_tokens": 268,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 31.315706985,
+      "output_tokens_per_second": 8.558005735855495,
+      "isolated": true,
+      "retrieval": {
+        "passed": false,
+        "missing": {
+          "service-3752": [
+            "owner"
+          ]
+        }
+      },
+      "expected_values": {
+        "service-0007": {
+          "timeout_ms": "1050",
+          "retry_limit": "3",
+          "owner": "team-07"
+        },
+        "service-3752": {
+          "timeout_ms": "1100",
+          "retry_limit": "0",
+          "owner": "team-12"
+        },
+        "service-7503": {
+          "timeout_ms": "800",
+          "retry_limit": "3",
+          "owner": "team-06"
+        }
+      },
+      "offered_drafts": 504,
+      "accepted_drafts": 196,
+      "speculative_rounds": 73,
+      "accepted_per_round": 2.684931506849315,
+      "acceptance_rate": 0.3888888888888889,
+      "rounds_by_shape": [
+        {
+          "batch": 1,
+          "width": 8,
+          "rounds": 73,
+          "gpu_nanoseconds": 902125312,
+          "emitted_tokens": 267,
+          "offered_drafts": 504,
+          "accepted_drafts": 196
+        }
+      ],
+      "drafts_by_source": {
+        "mtp": {
+          "offered": 504,
+          "accepted": 196
+        }
+      },
+      "target_tokens": 500000
+    },
+    {
+      "case": "long-services-4803",
+      "prompt_tokens": 319802,
+      "cached_tokens": 162,
+      "multimodal_tokens": null,
+      "generated_tokens": 270,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 19.224213872,
+      "output_tokens_per_second": 14.044787568310092,
+      "isolated": true,
+      "retrieval": {
+        "passed": true,
+        "missing": {}
+      },
+      "expected_values": {
+        "service-0007": {
+          "timeout_ms": "1050",
+          "retry_limit": "3",
+          "owner": "team-07"
+        },
+        "service-2401": {
+          "timeout_ms": "1150",
+          "retry_limit": "1",
+          "owner": "team-04"
+        },
+        "service-4802": {
+          "timeout_ms": "950",
+          "retry_limit": "2",
+          "owner": "team-08"
+        }
+      },
+      "offered_drafts": 413,
+      "accepted_drafts": 211,
+      "speculative_rounds": 60,
+      "accepted_per_round": 3.5166666666666666,
+      "acceptance_rate": 0.5108958837772397,
+      "rounds_by_shape": [
+        {
+          "batch": 1,
+          "width": 8,
+          "rounds": 60,
+          "gpu_nanoseconds": 684427040,
+          "emitted_tokens": 269,
+          "offered_drafts": 413,
+          "accepted_drafts": 211
+        }
+      ],
+      "drafts_by_source": {
+        "mtp": {
+          "offered": 413,
+          "accepted": 211
+        }
+      },
+      "target_tokens": 320000
+    },
+    {
+      "case": "long-services-3002",
+      "prompt_tokens": 199969,
+      "cached_tokens": 162,
+      "multimodal_tokens": null,
+      "generated_tokens": 287,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 12.011024375,
+      "output_tokens_per_second": 23.89471464210562,
+      "isolated": true,
+      "retrieval": {
+        "passed": true,
+        "missing": {}
+      },
+      "expected_values": {
+        "service-0007": {
+          "timeout_ms": "1050",
+          "retry_limit": "3",
+          "owner": "team-07"
+        },
+        "service-1501": {
+          "timeout_ms": "1000",
+          "retry_limit": "1",
+          "owner": "team-05"
+        },
+        "service-3001": {
+          "timeout_ms": "1250",
+          "retry_limit": "1",
+          "owner": "team-09"
+        }
+      },
+      "offered_drafts": 511,
+      "accepted_drafts": 214,
+      "speculative_rounds": 74,
+      "accepted_per_round": 2.891891891891892,
+      "acceptance_rate": 0.4187866927592955,
+      "rounds_by_shape": [
+        {
+          "batch": 1,
+          "width": 8,
+          "rounds": 74,
+          "gpu_nanoseconds": 800930112,
+          "emitted_tokens": 286,
+          "offered_drafts": 511,
+          "accepted_drafts": 214
+        }
+      ],
+      "drafts_by_source": {
+        "mtp": {
+          "offered": 511,
+          "accepted": 214
+        }
+      },
+      "target_tokens": 200000
+    },
+    {
+      "case": "long-services-150",
+      "prompt_tokens": 10199,
+      "cached_tokens": 162,
+      "multimodal_tokens": null,
+      "generated_tokens": 138,
+      "finish_reason": "stop",
+      "completed": true,
+      "client_error": null,
+      "request_seconds": 0.796113005,
+      "output_tokens_per_second": 173.34222545453832,
+      "isolated": true,
+      "retrieval": {
+        "passed": true,
+        "missing": {}
+      },
+      "expected_values": {
+        "service-0007": {
+          "timeout_ms": "1050",
+          "retry_limit": "3",
+          "owner": "team-07"
+        },
+        "service-0075": {
+          "timeout_ms": "1200",
+          "retry_limit": "3",
+          "owner": "team-07"
+        },
+        "service-0149": {
+          "timeout_ms": "1000",
+          "retry_limit": "1",
+          "owner": "team-13"
+        }
+      },
+      "offered_drafts": 189,
+      "accepted_drafts": 111,
+      "speculative_rounds": 28,
+      "accepted_per_round": 3.9642857142857144,
+      "acceptance_rate": 0.5873015873015873,
+      "rounds_by_shape": [
+        {
+          "batch": 1,
+          "width": 8,
+          "rounds": 28,
+          "gpu_nanoseconds": 279048928,
+          "emitted_tokens": 137,
+          "offered_drafts": 189,
+          "accepted_drafts": 111
+        }
+      ],
+      "drafts_by_source": {
+        "mtp": {
+          "offered": 189,
+          "accepted": 111
+        }
+      },
+      "target_tokens": 10000
+    }
+  ],
+  "sub_native_baseline": "long-services-3002",
+  "past_native_ratios": {
+    "500000": 0.9284342593778004,
+    "320000": 1.216043613707165
+  },
+  "past_native_minimum": 0.9284342593778004,
+  "criterion": 0.9,
+  "retrieval_passed": false,
+  "visual_passed": true,
+  "all_isolated": true,
+  "past_native_exceeds_native_context": true,
+  "criterion_met": false
+}
