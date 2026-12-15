@@ -3,7 +3,6 @@
 
 """Rank-local direct transfers of Muse Glimmer NVFP4 projections and BF16 norms."""
 
-from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from functools import cached_property
 import json
@@ -11,7 +10,7 @@ from pathlib import Path
 
 import torch
 
-from hyperflare_recipes.components.weights import DirectWeightLoader, MLPWeights
+from hyperflare_recipes.components.weights import DirectWeightLoader, MLPWeights, transient_storage_context
 from .config import PREFIX, ModelConfig
 from .draft_config import DraftConfig
 
@@ -55,8 +54,7 @@ class ModelWeights:
              vision=False):
         """``vision`` loads the BF16 tower, adapter and projection; the text-only path reads none of them."""
         before = torch.cuda.memory_allocated(device)
-        loading = nullcontext if core_storage is None else core_storage.transient
-        with loading(), MuseGlimmerWeightLoader(manifest, device, shard=shard, progress=progress) as loader:
+        with transient_storage_context(core_storage), MuseGlimmerWeightLoader(manifest, device, shard=shard, progress=progress) as loader:
             config = loader.config
             if draft_snapshot is not None:
                 config = replace(config, draft=DraftConfig.load(draft_snapshot, config))
@@ -71,12 +69,12 @@ class ModelWeights:
         draft = None
         if draft_snapshot is not None:
             from hyperflare_recipes.components.dflash2_weights import DraftWeights
-            with loading():
+            with transient_storage_context(core_storage):
                 draft = DraftWeights.load(draft_snapshot, config.draft, device, shard, progress=progress)
         tower = None
         if vision:
             from .vision import VisionWeights
-            with loading(), DirectWeightLoader(manifest, device, prefixes=(VISION_PREFIX,), progress=progress,
+            with transient_storage_context(core_storage), DirectWeightLoader(manifest, device, prefixes=(VISION_PREFIX,), progress=progress,
                                                progress_label="Load vision weights") as loader:
                 tower = VisionWeights.load(vision_model(manifest.snapshot), loader)
         return cls(config, shard, embedding, norm, head, layers, torch.cuda.memory_allocated(device) - before,
