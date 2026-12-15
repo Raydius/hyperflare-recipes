@@ -5,15 +5,15 @@ This fork carries local recipes and recipe changes on top of
 It is the recipes half of the Raydius Flare fork; the core half is
 [Raydius/flare-local-inference](https://github.com/Raydius/flare-local-inference).
 
-- **Base:** upstream recipes `8ce927aa`, installed with upstream core
-  `86018cf1`, one commit past core's `v0.7.3` tag. The release is `v0.7.3-r1`. `main`
+- **Base:** upstream recipes `58c86ad8`, installed with upstream core
+  `c9c0c364`, 64 commits past core's `v0.7.4` tag. The release is `v0.7.4-r1`. `main`
   mirrors upstream unchanged and `deploy` carries the fork's commits.
 - **Core commit:** `pyproject.toml` names `ignition` by the core fork's URL and
   one exact commit, and `uv.lock` records it for `ignition` and
   `flare-heliopause`. A release carries the same tag, `vMAJOR.MINOR.PATCH-rN`,
   in both forks, and this fork's tagged commit locks the core fork's tagged commit.
-- **FlashInfer:** upstream `local-inference-lab/flashinfer` `de3a55e7`, the
-  revision core `86018cf1` pins and both forks lock; the fork carries no FlashInfer change.
+- **FlashInfer:** upstream `local-inference-lab/flashinfer` `03328b4a`, the
+  `main` commit current at core `c9c0c364` that this fork locks; the fork carries no FlashInfer change.
 - **Workflow:** the core fork's
   [FORK.md](https://github.com/Raydius/flare-local-inference/blob/deploy/FORK.md)
   specifies the branch model, the mirror sync, and the move to a newer upstream
@@ -24,14 +24,14 @@ It is the recipes half of the Raydius Flare fork; the core half is
 
 ## Patches in this repository
 
-Each verdict is judged against upstream recipes `8ce927aa` installed with core
-`86018cf1`. "Kept" and "adapted" patches are absent from upstream;
+Each verdict is judged against upstream recipes `58c86ad8` installed with core
+`c9c0c364`. "Kept" and "adapted" patches are absent from upstream;
 an adapted patch was also fitted to an upstream mechanism on this base.
 
 | Patch | Paths | Verdict |
 |---|---|---|
-| Muse Glimmer recipe `muse_glimmer_nvfp4` (alias `muse-glimmer-30b-nvfp4`) | `hyperflare_recipes/recipes/muse_glimmer_nvfp4/`, `hyperflare_recipes/reference/muse_glimmer.py` | Adapted: upstream `8ce927aa` lists no `muse-glimmer-30b-nvfp4` in its recipe names or aliases, and core `0fca99380` limits the image profiles core prepares to upstream's (`ignition/preparation/frontend.py:26-35,60` at core `86018cf1`), so `frontend.py` validates the processor configuration and writes the `muse_glimmer` image settings itself; declares `MuseGlimmerParameters` and composes the shared `--draft-model` group |
-| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Adapted: upstream `8ce927aa` has no `elephant1` and no `elephant-1-9b` alias; its Gated DeltaNet component sizes buffers from the head counts a recipe passes (`0708b36c`), and it already runs a quantized projection pair in sequence unless `ParallelProjections.supports` accepts them (`components/gated_delta.py:488-493`, `components/linear.py:739-748` returns false for fp4), so that guard is upstream's and the fork carries only a comment naming why NVFP4 stays out of the parallel join; the recipe declares `Elephant1Parameters` and passes native dense activations to its tuning session |
+| Muse Glimmer recipe `muse_glimmer_nvfp4` (alias `muse-glimmer-30b-nvfp4`) | `hyperflare_recipes/recipes/muse_glimmer_nvfp4/`, `hyperflare_recipes/reference/muse_glimmer.py` | Adapted (PR #229 form, re-export required): upstream `58c86ad8` lists no `muse-glimmer-30b-nvfp4`; ported `frontend.py` to PR #229's `WINDOWED_PATCH_IMAGE_PREPARATION` (tag 12), `WINDOWED_IMAGE_LAYOUT` (tag 11), and `windowed_patch` with nested `envelope` (`e64aa474`), and adapted `bootstrap.py` and `weights.py` to upstream strict `CoreStorage.transient()` scoping (`3ef3174f`). Cores exported before `v0.7.4-r1` (tag 11) are refused at load and must be re-exported |
+| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Adapted: upstream `58c86ad8` has no `elephant1` and no `elephant-1-9b` alias; `elephant1/bootstrap.py` adapted to upstream strict `CoreStorage.transient()` scoping (`3ef3174f`) |
 | Elephant-1 trained block mask, prepared side | `hyperflare_recipes/recipes/elephant1/attention.py`, `contract.py` | Kept |
 | `--draft-model` folder for `qwen38` and Muse Glimmer | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/recipe.py` | Adapted: upstream `8ce927aa` declares no `--draft-model` group and `qwen38` always downloads the pinned draft (`recipes/qwen38/draft_config.py:8,47`), so `ignition export <qwen38 dir> --draft-model /tmp/d` exits 2 with "unrecognized arguments" there, where the fork's help for the same directory names `--draft-model DIR`; the group takes its method list from the recipe (`parameters.py:803-815`, `recipes/qwen38/recipe.py:115`), the rebuild record holds the folder's name, and a method outside that list is refused (`parameters.py:833`) |
 | YaRN-scaled `qwen38` contexts with DFlash2 (`> 262,144` up to `1,048,576`) | `hyperflare_recipes/recipes/qwen38/recipe.py`, `hyperflare_recipes/recipes/qwen38/bootstrap.py`, `docs/models/qwen38.md` | Kept: upstream `ddf4c768` (#164) rejects `qwen38` DFlash2 contexts above the draft checkpoint's declared `max_position_embeddings` (262,144) in planning (`recipe.py`) and preparation (`bootstrap.py`), even though all five DFlash2 draft layers use 2,048-position sliding-window rings and compute rotary angles on the fly from temporal positions; this fork keeps `DFlash2Config.validate_context` intact in `components/dflash2_geometry.py` and removes the three `qwen38` rejections so YaRN 2×/4× checkpoints pair with DFlash2 (empirically verified at 1M context in `qualify/results/yarn4-passkey/dflash2-yarn4.json` and `qualify/results/dflash2-paths-c16/`) |
@@ -47,22 +47,12 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 | Qwen preparation accepts the locked Transformers release | | Retired: upstream `069f7189` requires the locked release |
 
 Qualification on this base: in the preparation image built from this commit pair's code
-(CPU-only, `--locked`), the suite `pytest tests -q` adds zero failing test IDs over upstream
-recipes `8ce927aa` installed against core `86018cf1` — 16 failed, 5,995 passed, 4,689 skipped,
-against the baseline's 16 failed, 5,776 passed, 4,660 skipped — and the collected-ID diff names
-only the three `--history-drafts` cases the fork deleted before the move. The checkpoint-backed
-and GPU cases skipped: no Muse Glimmer or DFlash2 checkpoint was mounted, and the containers are
-CPU-only. On `v0.7.3-r1`, the live 2× YaRN Qwen3.8 DFlash2 core (`Qwen3.6`, `524,288` context,
-fixed-width-8 DFlash2, no steering sidecar) was probed under `qualify/results/v0.7.3-r1/qwen-yarn2-live/`:
-passkey retrieval passed 15/15 and four-hop variable tracking passed 15/15 (`8k–500k`), sustained
-acceptance stayed within criterion (`500k/200k` ratio `0.928`, `320k/200k` ratio `1.216`, all 4
-buckets isolated; catalog retrieval passed at `320k`/`200k`/`10k` and missed `service-3752` `owner`
-at `500k` under `temperature=1.0, top_k=20`), and multimodal `320k` (`196` image tokens, `319,824`
-text tokens) passed visual grounding, retrieval, and isolation (`3.15` accepted/round, `45.9%`
-acceptance). Muse Glimmer and Elephant-1 have not been exported or served on `v0.7.3-r1` (earlier
-served checks in `qualify/results/v0.4.1-r1/` are from `v0.4.1-r1`), and native-core A/B, SM103,
-and TP>1 checks remain open. The GPU tests, exports and measurements that have not run on this base
-are listed in [docs/TODO.txt](docs/TODO.txt).
+(CPU-only, `--locked`), `pytest tests -q` adds zero failing test IDs over upstream recipes
+`58c86ad8` installed against core `c9c0c364` and FlashInfer `03328b4a` — 29 failed, 6,682 passed,
+4,943 skipped, against the baseline's 29 failed, 6,451 passed, 4,912 skipped. Muse Glimmer,
+Elephant-1, and Qwen3.8 have not yet been exported or served on `v0.7.4-r1`; Muse Glimmer cores
+exported before `v0.7.4-r1` must be exported again. The GPU tests, exports and measurements that
+have not run on this base are listed in [docs/TODO.txt](docs/TODO.txt).
 
 ---
 
