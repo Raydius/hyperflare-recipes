@@ -77,7 +77,7 @@ without positional encoding; the sigmoid attention gate multiplies the raw
 attended value, the four per-layer norms are centered RMS norms, and the head
 applies `output_multiplier` then 20·tanh(x/20) softcapping. The vision tower is
 prepared by default: up to four 32 MiB images per request through the
-`muse_glimmer` image profile (Glimmer's `smart_resize` grid at factor 28 under
+`windowed_patch` image profile and windowed image layout (Glimmer's `smart_resize` grid at factor 28 under
 4096 merged tokens, antialiased Lanczos resampling, window-ordered patches in
 32×32-patch cells, four-tap bilinear position-table interpolation), 37 window and
 13 full vision layers, a 2×2 pixel shuffle, and the adapter and projection,
