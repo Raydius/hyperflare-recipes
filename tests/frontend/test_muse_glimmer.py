@@ -28,9 +28,9 @@ def test_native_muse_glimmer_chat_matches_checkpoint(tmp_path):
     settings = prepare_frontend(SNAPSHOT, eos_token_ids=[200001, 200008])
     special = settings['tokenizer']
     assert settings['eos_token_ids'] == [200001, 200008]
-    assert settings['image'] == {'muse_glimmer': dict(patch_size=14, merge_size=2, max_image_tokens=4096,
-        image_mean=[0.5] * 3, image_std=[0.5] * 3, image_token='<|patch|>',
-        start_token='<|image_start|>', end_token='<|image_end|>')}
+    assert settings['image'] == {'windowed_patch': dict(max_image_tokens=4096,
+        image_mean=[0.5] * 3, image_std=[0.5] * 3,
+        envelope=dict(start_token='<|image_start|>', end_token='<|image_end|>'))}
     configured_eos = json.loads((SNAPSHOT / 'config.json').read_text())['text_config']['eos_token_id']
     assert prepare_frontend(SNAPSHOT, eos_token_ids=configured_eos) == settings
     tokenizer = Tokenizer.from_file(str(SNAPSHOT / 'tokenizer.json'))

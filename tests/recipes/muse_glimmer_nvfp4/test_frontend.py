@@ -23,9 +23,9 @@ MODEL = {
                       "pos_emb_height": 32, "pos_emb_width": 32},
 }
 
-EXPECTED = {"muse_glimmer": dict(
-    patch_size=14, merge_size=2, max_image_tokens=4096, image_mean=[0.5] * 3, image_std=[0.5] * 3,
-    image_token="<|patch|>", start_token="<|image_start|>", end_token="<|image_end|>")}
+EXPECTED = {"windowed_patch": dict(
+    max_image_tokens=4096, image_mean=[0.5] * 3, image_std=[0.5] * 3,
+    envelope=dict(start_token="<|image_start|>", end_token="<|image_end|>"))}
 
 
 def _snapshot(tmp_path, processor=PROCESSOR, model=MODEL):
@@ -34,7 +34,7 @@ def _snapshot(tmp_path, processor=PROCESSOR, model=MODEL):
     return tmp_path
 
 
-def test_image_settings_carry_the_eight_muse_glimmer_fields(tmp_path):
+def test_image_settings_carry_the_windowed_patch_fields(tmp_path):
     assert image_settings(_snapshot(tmp_path)) == EXPECTED
 
 
@@ -49,7 +49,7 @@ def test_image_settings_reject_an_unsupported_processor(tmp_path):
         image_settings(_snapshot(tmp_path, model=model))
 
 
-def test_image_settings_encode_the_muse_glimmer_profile(tmp_path):
+def test_image_settings_encode_the_windowed_patch_profile(tmp_path):
     pytest.importorskip("flare_heliopause")
     from ignition.preparation.core_proto import serving
     from ignition.preparation.runtime_core_pb2 import ModelIndex
@@ -59,5 +59,7 @@ def test_image_settings_encode_the_muse_glimmer_profile(tmp_path):
     source["frontend"] = dict(source["frontend"], image=image_settings(_snapshot(tmp_path)))
     index = ModelIndex()
     serving(index, source)
-    assert index.frontend.image.WhichOneof("profile") == "muse_glimmer"
-    assert index.frontend.image.muse_glimmer.max_image_tokens == 4096
+    assert index.frontend.image.WhichOneof("profile") == "windowed_patch"
+    assert index.frontend.image.windowed_patch.max_image_tokens == 4096
+    assert index.frontend.image.windowed_patch.envelope.start_token == "<|image_start|>"
+    assert index.frontend.image.windowed_patch.envelope.end_token == "<|image_end|>"
