@@ -75,8 +75,8 @@ def test_vision_block_and_vision_graph_inputs_join_the_text_contract(pool):
     assert encoded.vision.features_per_request == FEATURES == 16384
     assert encoded.vision.patches_per_feature == 4
     assert list(encoded.vision.patch_capacities) == [1024, 4096, 16384]
-    assert encoded.frontend.image_preparation == FRONTEND["image_preparation"] == p.MUSE_GLIMMER_IMAGE_PREPARATION
-    assert encoded.frontend.image_layout == p.BRACKETED_IMAGE_LAYOUT
+    assert encoded.frontend.image_preparation == FRONTEND["image_preparation"] == p.WINDOWED_PATCH_IMAGE_PREPARATION
+    assert encoded.frontend.image_layout == p.WINDOWED_IMAGE_LAYOUT
     assert encoded.frontend.image_tokens.feature_token == 200092
     vision = [g for g in encoded.graphs if g.kind == p.VISION]
     assert [g.graph for g in vision] == [f"vision{capacity}" for capacity in PATCH_CAPACITIES]

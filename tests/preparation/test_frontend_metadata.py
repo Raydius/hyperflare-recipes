@@ -399,7 +399,7 @@ def test_cached_checkpoint_structural_metadata_extracts_without_model_weights(re
     serving(index, source)
     assert index.frontend.tokenizer == ModelIndex.FromString(index.SerializeToString()).frontend.tokenizer
     if recipe.name == "muse_glimmer_nvfp4":
-        assert index.frontend.image.WhichOneof("profile") == "muse_glimmer"
+        assert index.frontend.image.WhichOneof("profile") == "windowed_patch"
     elif recipe.name in specs:
         assert index.frontend.image.WhichOneof("profile") == specs[recipe.name].profile
     else:
