@@ -39,16 +39,23 @@ def test_pyproject_tracks_upstream_main_and_exact_pins_linux_cublas():
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     sources = pyproject.get("tool", {}).get("uv", {}).get("sources", {})
 
+    # This fork pins ignition and flashinfer-python to exact commits and commits uv.lock
+    # (force-added over upstream's /uv.lock .gitignore rule) so builds reproduce one pair.
+    pinned: dict[str, str] = {}
     for pkg, expected_git in (
-        ("ignition", "https://github.com/NVIDIA/hyperflare-inference.git"),
+        ("ignition", "https://github.com/Raydius/flare-local-inference.git"),
         ("flashinfer-python", "https://github.com/local-inference-lab/flashinfer.git"),
     ):
         entry = sources.get(pkg)
         assert isinstance(entry, dict), f"missing [tool.uv.sources].{pkg}"
         assert entry.get("git") == expected_git
-        assert entry.get("branch") == "main"
-        for forbidden in ("rev", "tag", "path"):
+        rev = entry.get("rev")
+        assert isinstance(rev, str) and re.fullmatch(r"[0-9a-f]{40}", rev), (
+            f"[tool.uv.sources].{pkg} must pin a 40-hex commit rev"
+        )
+        for forbidden in ("branch", "tag", "path"):
             assert forbidden not in entry, f"[tool.uv.sources].{pkg} must not set {forbidden!r}"
+        pinned[pkg] = rev
 
     overrides = pyproject.get("tool", {}).get("uv", {}).get("override-dependencies", [])
     cublas_overrides = [s for s in overrides if s.startswith("nvidia-cublas")]
@@ -61,6 +68,11 @@ def test_pyproject_tracks_upstream_main_and_exact_pins_linux_cublas():
 
     gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert "/uv.lock" in gitignore
+    lock_path = REPO_ROOT / "uv.lock"
+    assert lock_path.is_file(), "fork recipes repository must carry a tracked uv.lock"
+    lock_text = lock_path.read_text(encoding="utf-8")
+    assert pinned["ignition"] in lock_text
+    assert pinned["flashinfer-python"] in lock_text
 
 
 def test_parse_depends_on_handles_shorthand_urls_and_dedup():
