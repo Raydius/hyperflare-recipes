@@ -42,8 +42,8 @@ override-dependencies = [
 [tool.uv.sources]
 torch = { index = "pytorch-cu132" }
 torchvision = { index = "pytorch-cu132" }
-ignition = { git = "https://github.com/Raydius/flare-local-inference.git", rev = "8d72d5e4b7aec90500a63158eb0e1d1686a2c8c2" }
-flashinfer-python = { git = "https://github.com/local-inference-lab/flashinfer.git", rev = "de3a55e7a78a99c1a0b4d33f4242d22e884fbcca" }
+ignition = { git = "https://github.com/Raydius/flare-local-inference.git", rev = "ebc8cfd0999dfe2fe4e79a1789d826ecead26935" }
+flashinfer-python = { git = "https://github.com/local-inference-lab/flashinfer.git", rev = "03328b4a663864ef233962fa633f28043ef5acdd" }
 
 [tool.setuptools.packages.find]
 include = ["hyperflare_recipes*"]
