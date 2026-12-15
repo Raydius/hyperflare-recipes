@@ -3,7 +3,6 @@
 
 """Prepare a single-GPU Elephant-1 text graph catalog with device-resident state."""
 
-import contextlib
 from dataclasses import dataclass, field
 from functools import partial
 import hashlib
@@ -85,9 +84,8 @@ def prepare(snapshot, config, *, progress=None, core_storage):
     torch.cuda.set_device(device)
     with phase(progress, "Inspect checkpoint"):
         manifest = inspect_indexed_checkpoint(snapshot)
-    transient = contextlib.ExitStack()
-    transient.enter_context(core_storage.transient())
-    weights = ModelWeights.load(manifest, device, progress=progress)
+    with core_storage.transient():
+        weights = ModelWeights.load(manifest, device, progress=progress)
     release_unused()
     layout = continuation_layout(weights.config)
     snapshots = layout.snapshot_capacity(config.snapshot_budget_bytes)
@@ -180,7 +178,7 @@ def prepare(snapshot, config, *, progress=None, core_storage):
                 fields = row_inputs if mode == "snapshot" else ("request_state_rows", *admission.__dataclass_fields__)
                 add(name, forward, mode, capacity, 1, (*fields, "page_tables", *commands.buffers()))
     del prefill_storage, decode_storage, m, scratch
-    with phase(progress, "Prepare and tune kernels") as stage, transient:
+    with phase(progress, "Prepare and tune kernels") as stage, core_storage.transient():
         tuning = session.tune(show_progress=progress is not None, console=stage.console)
     arena.release_preparation()
     stream, graph_pool = torch.cuda.Stream(device=device), core_storage.graph_pool.id
