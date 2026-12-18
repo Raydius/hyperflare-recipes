@@ -98,3 +98,26 @@ def test_dense_decoder_hooks_support_elephant1_geometry_and_bf16_cache(config, m
     metadata = SimpleNamespace(page_table=torch.empty((1, 8), dtype=torch.int32, device="meta"))
     assert decoder._attention_query_dtype(source, metadata, "prefill", 256, torch.bfloat16) == torch.bfloat16
     assert decoder._attention_query_dtype(source, metadata, "prefill", 256, torch.float8_e4m3fn) == torch.float8_e4m3fn
+
+
+def test_block_attention_probe_tensor_bytes_ignores_non_tensor_fields():
+    from dataclasses import dataclass
+
+    import torch
+
+    from hyperflare_recipes.components.paged_batch import BatchInputs
+    from qualify.elephant1_block_attention_probe import _tensor_bytes
+
+    inputs = BatchInputs.allocate(128, 128, torch.device("cpu"), capacity=2)
+    assert inputs.prefill_row is None and inputs.steering_scales is None
+    expected_inputs = sum(tensor.numel() * tensor.element_size() for tensor in inputs.buffers().values())
+    assert _tensor_bytes(inputs) == expected_inputs
+
+    @dataclass
+    class MixedRecord:
+        tensor: torch.Tensor
+        optional: torch.Tensor | None = None
+        metadata: object = None
+
+    sample = MixedRecord(torch.zeros((4, 8), dtype=torch.int32), None, object())
+    assert _tensor_bytes(sample) == 4 * 8 * 4
