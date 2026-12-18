@@ -233,7 +233,7 @@ def test_residual_checkpoint_follows_the_target_residual_region(drafting, monkey
     monkeypatch.setattr(decoder_state, "compile_kernel", lambda kernel, args, grid: compiled.append(kernel) or kernel)
     for layout, expected in ((HybridStateLayout.build(), False),
                              (HybridStateLayout.build(speculative_tokens=7), True)):
-        pool = SimpleNamespace(layout=layout, region=lambda name: torch.zeros((2, 4)))
+        pool = SimpleNamespace(layout=layout, reserved_region=lambda name: torch.zeros((2, 4)))
         state = PreparedDecoderState.__new__(PreparedDecoderState)
         state.pool, state.maintain_draft_state, state.rows = pool, drafting, 1
         state.requests = SimpleNamespace(capacity=2)
