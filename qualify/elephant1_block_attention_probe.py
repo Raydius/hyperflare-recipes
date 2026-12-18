@@ -75,7 +75,9 @@ def _attend(device, queries, keys):
 def _tensor_bytes(value):
     if isinstance(value, torch.Tensor):
         return value.numel() * value.element_size()
-    return sum(_tensor_bytes(getattr(value, field.name)) for field in dataclasses.fields(value))
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return sum(_tensor_bytes(getattr(value, field.name)) for field in dataclasses.fields(value))
+    return 0
 
 
 def _storage(checkpoint):
