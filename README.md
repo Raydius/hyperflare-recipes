@@ -5,15 +5,15 @@ This fork carries local recipes and recipe changes on top of
 It is the recipes half of the Raydius Flare fork; the core half is
 [Raydius/flare-local-inference](https://github.com/Raydius/flare-local-inference).
 
-- **Base:** upstream recipes `5baddad9`, installed with upstream core
-  `b4f58df66` (`v0.7.6`). The release is `v0.7.6-r1`. `main`
+- **Base:** upstream recipes `e9c79ae37`, installed with upstream core
+  `e6ec8ebc0` (`v0.7.7`, five commits past the tag). The release is `v0.7.7-r1`. `main`
   mirrors upstream unchanged and `deploy` carries the fork's commits.
 - **Core commit:** `pyproject.toml` names `ignition` by the core fork's URL and
   one exact commit, and `uv.lock` records it for `ignition` and
   `flare-heliopause`. A release carries the same tag, `vMAJOR.MINOR.PATCH-rN`,
   in both forks, and this fork's tagged commit locks the core fork's tagged commit.
-- **FlashInfer:** upstream `local-inference-lab/flashinfer` `5a4d39ed`, the
-  `main` commit current at core `b4f58df66` that this fork locks; the fork carries no FlashInfer change.
+- **FlashInfer:** upstream `local-inference-lab/flashinfer` `52c07864`, the
+  `main` commit current at the move's lock that this fork pins; the fork carries no FlashInfer change.
 - **Workflow:** the core fork's
   [FORK.md](https://github.com/Raydius/flare-local-inference/blob/deploy/FORK.md)
   specifies the branch model, the mirror sync, and the move to a newer upstream
@@ -24,18 +24,18 @@ It is the recipes half of the Raydius Flare fork; the core half is
 
 ## Patches in this repository
 
-Each verdict is judged against upstream recipes `5baddad9` installed with core
-`b4f58df66` (`v0.7.6`). "Kept" and "adapted" patches are absent from upstream;
+Each verdict is judged against upstream recipes `e9c79ae37` installed with core
+`e6ec8ebc0` (`v0.7.7`). "Kept" and "adapted" patches are absent from upstream;
 an adapted patch was also fitted to an upstream mechanism on this base.
 
 | Patch | Paths | Verdict |
 |---|---|---|
-| Muse Glimmer recipe `muse_glimmer_nvfp4` (alias `muse-glimmer-30b-nvfp4`) | `hyperflare_recipes/recipes/muse_glimmer_nvfp4/`, `hyperflare_recipes/reference/muse_glimmer.py` | Adapted (to `v0.7.6` `#1205`, tags `13`/`12`/`13`, re-export required): upstream `5baddad9` lists no `muse-glimmer-30b-nvfp4`; core `#1205` claimed tag 12 / layout 11 for `MaxSidePatchMerge` / `RowBroken`, so `WindowedPatch` / `Windowed` sit at tags `13`/`12`/`13`, and `bootstrap.py` / `weights.py` stay adapted to strict `CoreStorage.transient()` scoping. Cores exported before `v0.7.6-r1` (tag 11 or tag 12 / layout 11) are refused at load and must be re-exported |
-| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Adapted: upstream `5baddad9` has no `elephant1` and no `elephant-1-9b` alias; `elephant1/bootstrap.py` stays adapted to strict `CoreStorage.transient()` scoping |
+| Muse Glimmer recipe `muse_glimmer_nvfp4` (alias `muse-glimmer-30b-nvfp4`) | `hyperflare_recipes/recipes/muse_glimmer_nvfp4/`, `hyperflare_recipes/reference/muse_glimmer.py` | Adapted (to `v0.7.6` `#1205`, tags `13`/`12`/`13`, re-export required): upstream `e9c79ae37` lists no `muse-glimmer-30b-nvfp4`; core `#1205` claimed tag 12 / layout 11 for `MaxSidePatchMerge` / `RowBroken`, so `WindowedPatch` / `Windowed` sit at tags `13`/`12`/`13`, and `bootstrap.py` / `weights.py` stay adapted to strict `CoreStorage.transient()` scoping. Cores exported before `v0.7.6-r1` (tag 11 or tag 12 / layout 11) are refused at load and must be re-exported |
+| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Adapted: upstream `e9c79ae37` has no `elephant1` and no `elephant-1-9b` alias; `elephant1/bootstrap.py` stays adapted to strict `CoreStorage.transient()` scoping |
 | Elephant-1 trained block mask, prepared side | `hyperflare_recipes/recipes/elephant1/attention.py`, `contract.py` | Adapted (re-export required): core `#1140` claimed `FrontendContract` field 11 for `SpeechFrontend`, moving `block_end_marker` to field 12; Elephant-1 cores exported before `v0.7.6-r1` (field 11) are refused at load and must be re-exported |
-| `--draft-model` folder for `qwen38` and Muse Glimmer | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/{recipe,decoder_state}.py` | Adapted (to `#480` and `#357`): upstream `5baddad9` declares no `DraftModelParameters` and no `--draft-model` flag; `parameters.py:1191` keeps `DraftModelParameters`, `qwen38/decoder_state.py:346-350` combines the `"target_residual"` guard with `#357`'s `reserved_region` calls, and `tests/recipes/test_qwen38_mixed.py` updates its stub to `reserved_region` (`12fd738a`) |
-| YaRN-scaled `qwen38` contexts with DFlash2 (`> 262,144` up to `1,048,576`) | `hyperflare_recipes/recipes/qwen38/recipe.py`, `hyperflare_recipes/recipes/qwen38/bootstrap.py`, `docs/models/qwen38.md` | Adapted (to `#480` and `#357`): upstream `5baddad9` still calls `draft_config.validate_context(config.context)` at `recipes/qwen38/bootstrap.py:932`, whereas this fork removes the `qwen38` checks while keeping `DFlash2Config.validate_context` intact at `components/dflash2_geometry.py:197` |
-| Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Adapted (to `#345`): upstream `5baddad9` carries none of these tools; `qualify/elephant1_block_attention_probe.py:78` guards `_tensor_bytes` with `dataclasses.is_dataclass` (`cec774c3`) so optional `None` and non-tensor fields such as `grammar_delivery` do not raise `TypeError` |
+| `--draft-model` folder for `qwen38` and Muse Glimmer | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/{recipe,decoder_state}.py` | Adapted (to `#480` and `#357`): upstream `e9c79ae37` declares no `DraftModelParameters` and no `--draft-model` flag; `parameters.py:1191` keeps `DraftModelParameters`, `qwen38/decoder_state.py:346-350` combines the `"target_residual"` guard with `#357`'s `reserved_region` calls, and `tests/recipes/test_qwen38_mixed.py` updates its stub to `reserved_region` (`12fd738a`) |
+| YaRN-scaled `qwen38` contexts with DFlash2 (`> 262,144` up to `1,048,576`) | `hyperflare_recipes/recipes/qwen38/recipe.py`, `hyperflare_recipes/recipes/qwen38/bootstrap.py`, `docs/models/qwen38.md` | Adapted (to `#480` and `#357`): upstream `e9c79ae37` still calls `draft_config.validate_context(config.context)` at `recipes/qwen38/bootstrap.py:932`, whereas this fork removes the `qwen38` checks while keeping `DFlash2Config.validate_context` intact at `components/dflash2_geometry.py:197` |
+| Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Adapted (to `#345`): upstream `e9c79ae37` carries none of these tools; `qualify/elephant1_block_attention_probe.py:78` guards `_tensor_bytes` with `dataclasses.is_dataclass` (`cec774c3`) so optional `None` and non-tensor fields such as `grammar_delivery` do not raise `TypeError` |
 | Steering sidecar for Qwen3.8 (`--steering-sidecar`) | | Retired: dropped during the move to upstream recipes `8ce927aa` (2026-12-09), superseded by upstream `458ff567` (#108), which adds `hyperflare_recipes/components/steering.py` (277 lines), `hyperflare_recipes/recipes/qwen38/steering.py` (94), the `--steering-sidecar` flag (`recipes/qwen38/recipe.py:144`) and `tests/recipes/test_steering_sidecar.py` (1696 lines, 19 tests) for `qwen38` and `deepseek41`, including the row-sharded DMA prefill paths the fork's decoder refused; those three files on `deploy` are upstream's blobs, so the fork keeps no steering code or test, and no steered core has been exported or served |
 | DSpark drafting and DaisyRose-27B in the dense Qwen recipe (`--speculative-method dspark`, alias `daisyrose-27b`) | | Retired: dropped by operator decision (2026-12-06) because Qwen3.8-27B dense checkpoint optimizations are no longer pursued; `qwen38_dense` (`bootstrap.py`, `config.py`, `contract.py`, `pool.py`, `recipe.py`, `weights.py`) and shared components (`rotary.py`, `dflash2_weights.py`, `dflash2.py`) equal the upstream `8ce927aa` blobs while `qwen38_dense/decoder.py` keeps the three Elephant-1 hooks |
 | YaRN context for the dense Qwen recipe | | Retired: dropped by operator decision (2026-12-06) alongside dense DSpark; upstream `qwen38_dense` serves its native 262,144-token context while config-driven YaRN stays available upstream on `qwen38` |
@@ -48,9 +48,10 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 
 Qualification on this base: in the preparation image built from the gated commit pair
 (CPU-only, `--locked`), `pytest tests -q` adds zero failing test IDs over upstream recipes
-`5baddad9` installed against core `b4f58df66` (`v0.7.6`) and FlashInfer `5a4d39ed` — 16 failed,
-7,233 passed, 5,124 skipped, against the baseline's 17 failed, 6,999 passed, 5,094 skipped.
-Muse Glimmer, Elephant-1, and Qwen3.8 have not yet been exported or served on `v0.7.6-r1`; both
+`e9c79ae37` installed against core `e6ec8ebc0` (`v0.7.7`, five commits past the tag) and
+FlashInfer `52c07864` — 5 failed, 7,303 passed, 5,176 skipped, against the baseline's 6 failed,
+7,070 passed, 5,145 skipped. Muse Glimmer, Elephant-1, and Qwen3.8 have not yet been exported
+or served on `v0.7.7-r1`; both
 Muse Glimmer (tags `13`/`12`/`13`) and Elephant-1 (field `12`) cores exported before `v0.7.6-r1`
 must be exported again. The GPU tests, exports and measurements that have not run on this base
 are listed in [docs/TODO.txt](docs/TODO.txt).
