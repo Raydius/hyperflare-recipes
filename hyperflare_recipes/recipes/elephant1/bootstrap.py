@@ -64,6 +64,10 @@ class PreparationConfig(BasePreparationConfig):
     def native_dense_activations(self) -> bool:
         return self.parameters.native_dense_activations.enabled
 
+    @property
+    def speculative_round_shapes(self):
+        return ()
+
     def __post_init__(self):
         if not PAGE_TOKENS <= self.context <= TRAINED_CONTEXT or self.context % PAGE_TOKENS:
             raise ValueError(f"Elephant-1 context must be 128-aligned in [128,{TRAINED_CONTEXT}]")

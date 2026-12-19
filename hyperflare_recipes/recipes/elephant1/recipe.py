@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from ignition.declaration import Checkpoint, RankCosts, RankUsage, Recipe, SamplingDefaults
-from ignition.parameters import PromptLogprobsParameters, RecipeParameters
+from ignition.errors import UsageError
+from ignition.parameters import ParameterContext, PromptLogprobsParameters, RecipeParameters
 
 from hyperflare_recipes.parameters import NativeDenseActivationsParameters
 
@@ -19,6 +20,14 @@ class Elephant1Parameters(RecipeParameters):
     """Preparation parameters for Elephant-1."""
 
     native_dense_activations: NativeDenseActivationsParameters = NativeDenseActivationsParameters()
+
+    def validate(self, context: ParameterContext) -> None:
+        if self.speculation is not None:
+            raise UsageError(
+                f"{context.alias}: Elephant-1 is not supported with learned speculation;"
+                " pass --no-mtp"
+            )
+        super().validate(context)
 
 
 def prepare(snapshot, plan, *, compile_forwards, kernel_cache, progress, retain_graphs=False,
