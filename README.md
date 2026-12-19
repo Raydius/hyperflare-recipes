@@ -6,7 +6,7 @@ It is the recipes half of the Raydius Flare fork; the core half is
 [Raydius/flare-local-inference](https://github.com/Raydius/flare-local-inference).
 
 - **Base:** upstream recipes `e9c79ae37`, installed with upstream core
-  `e6ec8ebc0` (`v0.7.7`, five commits past the tag). The release is `v0.7.7-r1`. `main`
+  `e6ec8ebc0` (`v0.7.7`, five commits past the tag). The release is `v0.7.7-r2`. `main`
   mirrors upstream unchanged and `deploy` carries the fork's commits.
 - **Core commit:** `pyproject.toml` names `ignition` by the core fork's URL and
   one exact commit, and `uv.lock` records it for `ignition` and
@@ -47,11 +47,11 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 | Qwen preparation accepts the locked Transformers release | | Retired: upstream `069f7189` requires the locked release |
 
 Qualification on this base: in the preparation image built from the gated commit pair
-(CPU-only, `--locked`), `pytest tests -q` adds zero failing test IDs over upstream recipes
-`e9c79ae37` installed against core `e6ec8ebc0` (`v0.7.7`, five commits past the tag) and
-FlashInfer `52c07864` — 5 failed, 7,303 passed, 5,176 skipped, against the baseline's 6 failed,
-7,070 passed, 5,145 skipped. Muse Glimmer, Elephant-1, and Qwen3.8 have not yet been exported
-or served on `v0.7.7-r1`; both
+(`e74948131` / `3c1ce21b7`, CPU-only, `--locked`), `pytest tests -q` adds zero failing test IDs
+over upstream recipes `e9c79ae37` installed against core `e6ec8ebc0` (`v0.7.7`, five commits
+past the tag) and FlashInfer `52c07864` — 8 failed, 7,707 passed, 5,417 skipped (13,129
+collected), against the baseline's 9 failed, 7,474 passed, 5,386 skipped (12,866 collected).
+Muse Glimmer, Elephant-1, and Qwen3.8 have not yet been exported or served on `v0.7.7-r2`; both
 Muse Glimmer (tags `13`/`12`/`13`) and Elephant-1 (field `12`) cores exported before `v0.7.6-r1`
 must be exported again. The GPU tests, exports and measurements that have not run on this base
 are listed in [docs/TODO.txt](docs/TODO.txt).
