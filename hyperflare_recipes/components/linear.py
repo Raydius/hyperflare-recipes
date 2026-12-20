@@ -643,7 +643,7 @@ class QuantizedProjection:
         self.parts = values, scales, gain
         # Packing can replace the checkpoint storage, including integer payloads
         # and byte-encoded scales. Their bits must not become export dependencies.
-        planes = (*self.parts, self.activation_scale)
+        planes = (*self.parts, self.activation_scale, self.bias)
         if isinstance(weight, MXFP8LinearWeight):
             planes += (weight.weight.scale_rows, weight.weight.values_tiled)
         for tensor in planes:
