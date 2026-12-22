@@ -25,7 +25,11 @@ from ignition.parameters import (
 )
 from ignition.preparation.bootstrap import common_preparation_kwargs
 
-from hyperflare_recipes.parameters import KvCacheDtypeParameters, NativeDenseActivationsParameters
+from hyperflare_recipes.parameters import (
+    DraftModelParameters,
+    KvCacheDtypeParameters,
+    NativeDenseActivationsParameters,
+)
 from .config import (
     ModelConfig,
     PAGE_TOKENS,
@@ -91,12 +95,16 @@ def _glimmer_bf16_rank_costs(costs: Any, context: ParameterContext) -> tuple[int
 @dataclass(frozen=True)
 class MuseGlimmerParameters(RecipeParameters):
     kv_cache_dtype: KvCacheDtypeParameters = KvCacheDtypeParameters(
-        dtype="fp8",
+        dtype="bf16",
         supported_dtypes=("fp8", "bf16"),
         bf16_rank_costs_fn=_glimmer_bf16_rank_costs,
     )
     native_dense_activations: NativeDenseActivationsParameters = NativeDenseActivationsParameters()
     vision: VisionParameters = VisionParameters(separable_encoder=True)
+    draft_model: DraftModelParameters = DraftModelParameters(
+        files=("config.json", "model.safetensors"),
+        methods=("dflash2",),
+    )
     steering_sidecar: str | None = param(
         None,
         flag="--steering-sidecar",
@@ -207,8 +215,11 @@ def prepare(
         )
         from .draft_config import REPOSITORY, REVISION
 
+        draft_override = plan.parameters.draft_model.folder
         local_assistant = Path(snapshot) / "assistant"
-        if has_draft_checkpoint_files(local_assistant, allow_sharded=True):
+        if draft_override is not None:
+            draft_snapshot = Path(draft_override)
+        elif has_draft_checkpoint_files(local_assistant, allow_sharded=True):
             draft_snapshot = local_assistant
             draft_is_embedded = True
         else:

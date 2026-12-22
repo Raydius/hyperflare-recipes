@@ -100,7 +100,7 @@ def test_assistant_geometry_and_costs(checkpoint, assistant):
     params = PreparationConfig(draft_snapshot=assistant)
     assert params.context == 1_048_576
     assert params.vision is True
-    assert params.kv_cache_dtype == "fp8"
+    assert params.kv_cache_dtype == "bf16"
     assert params.completion_token_capacity == 8
     assert all((batch, 1, batch) in params.speculative_round_shapes for batch in (1, 2, 4))
     plain = replace(RECIPE.parameters, speculation=None)
@@ -365,14 +365,18 @@ def test_native_1m_context_planning_caps_32gb_and_serves_96gb(tmp_path):
     cfg = Configuration(tmp_path / "config.toml", {}, exists=True)
     model = ResolvedModel(RECIPE, RECIPE.checkpoints[0])
 
+    fp8_params = replace(
+        RECIPE.parameters,
+        kv_cache_dtype=replace(RECIPE.parameters.kv_cache_dtype, dtype="fp8"),
+    )
     host_32g = Host((Gpu(0, "Blackwell", "GPU-0", 32 << 30, 31 << 30, (12, 0)),), None)
-    plan_32g = derive(cfg, model, host_32g, gpus="0", parameters=RECIPE.parameters)
+    plan_32g = derive(cfg, model, host_32g, gpus="0", parameters=fp8_params)
     assert plan_32g.fits
     assert plan_32g.declared_context == 1_048_576
     assert plan_32g.context == plan_32g.tokens < 1_048_576
 
     host_96g = Host((Gpu(0, "Blackwell", "GPU-0", 96 << 30, 95 << 30, (12, 0)),), None)
-    plan_96g_fp8 = derive(cfg, model, host_96g, gpus="0", parameters=RECIPE.parameters)
+    plan_96g_fp8 = derive(cfg, model, host_96g, gpus="0", parameters=fp8_params)
     assert plan_96g_fp8.fits
     assert plan_96g_fp8.declared_context == 1_048_576
     assert plan_96g_fp8.context == 1_048_576
@@ -385,3 +389,57 @@ def test_native_1m_context_planning_caps_32gb_and_serves_96gb(tmp_path):
     assert plan_96g_bf16.fits
     assert plan_96g_bf16.declared_context == 1_048_576
     assert plan_96g_bf16.context == 1_048_576
+
+
+def test_draft_model_override_and_kv_dtype_defaults(monkeypatch, tmp_path):
+    import sys
+    from types import SimpleNamespace
+    from ignition.cli.config import Configuration
+    from ignition.cli.preparation import Host, derive, resolve_parameters
+    from ignition.cli import parse_args
+    from ignition.errors import UsageError
+    from ignition.planning import Gpu
+    from hyperflare_recipes.recipes import ResolvedModel, recipes
+
+    draft_dir = tmp_path / "local-assistant"
+    draft_dir.mkdir()
+    (draft_dir / "config.json").write_text("{}")
+    (draft_dir / "model.safetensors").write_bytes(b"")
+
+    cfg = Configuration(tmp_path / "config.toml", {}, exists=True)
+    model = ResolvedModel(RECIPE, RECIPE.checkpoints[0])
+    host = Host((Gpu(0, "Blackwell", "GPU-0", 96 << 30, 95 << 30, (12, 0)),), None)
+
+    args = parse_args(["export", model.checkpoint.alias, "--draft-model", str(draft_dir)], recipes=recipes())
+    params = resolve_parameters(model, args, cfg)
+    plan = derive(cfg, model, host, gpus="0", parameters=params)
+    assert plan.declared_context == 1_048_576
+    assert plan.parameters.kv_cache_dtype.dtype == "bf16"
+    assert plan.costs.page_bytes == 1_703_936
+    assert plan.costs.state_row_bytes == 100 << 20
+
+    monkeypatch.setitem(
+        sys.modules,
+        "hyperflare_recipes.recipes.muse_glimmer.bootstrap",
+        SimpleNamespace(
+            PreparationConfig=lambda **kw: SimpleNamespace(**kw),
+            prepare=lambda snapshot, config, **kw: config,
+            prepare_rank=lambda snapshot, config, **kw: config,
+        ),
+    )
+    prepared_cfg = RECIPE.prepare(tmp_path / "target", plan, compile_forwards=True, kernel_cache=None, progress=None)
+    assert prepared_cfg.draft_snapshot == draft_dir
+    assert prepared_cfg.draft_is_embedded is False
+
+    fp8_args = parse_args(["export", model.checkpoint.alias, "--kv-cache-dtype", "fp8"], recipes=recipes())
+    fp8_plan = derive(cfg, model, host, gpus="0", parameters=resolve_parameters(model, fp8_args, cfg))
+    assert fp8_plan.parameters.kv_cache_dtype.dtype == "fp8"
+    assert fp8_plan.costs.page_bytes == 851_968
+    assert fp8_plan.costs.state_row_bytes == 60 << 20
+
+    incomplete = tmp_path / "missing-weights"
+    incomplete.mkdir()
+    (incomplete / "config.json").write_text("{}")
+    bad_args = parse_args(["export", model.checkpoint.alias, "--draft-model", str(incomplete)], recipes=recipes())
+    with pytest.raises(UsageError, match="model.safetensors"):
+        resolve_parameters(model, bad_args, cfg)
