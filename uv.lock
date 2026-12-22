@@ -407,12 +407,12 @@ wheels = [
 [[package]]
 name = "flare-heliopause"
 version = "0.1.0"
-source = { git = "https://github.com/Raydius/flare-local-inference.git?subdirectory=heliopause&rev=0764c18a0b95eb513b0c857602ee2b4420fc012c#0764c18a0b95eb513b0c857602ee2b4420fc012c" }
+source = { git = "https://github.com/Raydius/flare-local-inference.git?subdirectory=heliopause&rev=ecf93b8291b5ed31691cd204cb08319159c59f32#ecf93b8291b5ed31691cd204cb08319159c59f32" }
 
 [[package]]
 name = "flashinfer-python"
 version = "0.7.3"
-source = { git = "https://github.com/local-inference-lab/flashinfer.git?rev=52c07864ba780c738ce11ce252a5a65e6908e916#52c07864ba780c738ce11ce252a5a65e6908e916" }
+source = { git = "https://github.com/local-inference-lab/flashinfer.git?branch=main#f09fca2855cacbf438364c976c3d2dbf365542dc" }
 dependencies = [
     { name = "apache-tvm-ffi" },
     { name = "click" },
@@ -547,7 +547,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", marker = "extra == 'api-test'", specifier = ">=0.70,<1" },
-    { name = "ignition", extras = ["prepare"], git = "https://github.com/Raydius/flare-local-inference.git?rev=0764c18a0b95eb513b0c857602ee2b4420fc012c" },
+    { name = "ignition", extras = ["prepare"], git = "https://github.com/Raydius/flare-local-inference.git?rev=ecf93b8291b5ed31691cd204cb08319159c59f32" },
     { name = "openai", marker = "extra == 'api-test'", specifier = ">=2,<3" },
     { name = "pytest", marker = "extra == 'api-test'", specifier = ">=9,<10" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=9,<10" },
@@ -567,7 +567,7 @@ wheels = [
 [[package]]
 name = "ignition"
 version = "0.1.0"
-source = { git = "https://github.com/Raydius/flare-local-inference.git?rev=0764c18a0b95eb513b0c857602ee2b4420fc012c#0764c18a0b95eb513b0c857602ee2b4420fc012c" }
+source = { git = "https://github.com/Raydius/flare-local-inference.git?rev=ecf93b8291b5ed31691cd204cb08319159c59f32#ecf93b8291b5ed31691cd204cb08319159c59f32" }
 
 [package.optional-dependencies]
 prepare = [
