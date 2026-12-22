@@ -42,7 +42,7 @@ override-dependencies = [
 [tool.uv.sources]
 torch = { index = "pytorch-cu132" }
 torchvision = { index = "pytorch-cu132" }
-ignition = { git = "https://github.com/Raydius/flare-local-inference.git", rev = "f96c2903df5aaa4126e022f09a79dfc64d1040ee" }
+ignition = { git = "https://github.com/Raydius/flare-local-inference.git", rev = "d00cece9ae07f280cd48b92544ad740e44d7b818" }
 flashinfer-python = { git = "https://github.com/local-inference-lab/flashinfer.git", rev = "c0f8a318f1e1f67c46c3357a1b9dda2f4cd0ff27" }
 
 [tool.setuptools.packages.find]
