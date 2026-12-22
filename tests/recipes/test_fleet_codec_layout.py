@@ -14,6 +14,7 @@ from ignition.preparation import runtime_core_pb2 as wire
 
 from hyperflare_recipes.recipes.deepseek4 import contract as deepseek4_contract
 from hyperflare_recipes.recipes.deepseek41 import contract as deepseek41_contract
+from hyperflare_recipes.recipes.elephant1 import contract as elephant1_contract
 from hyperflare_recipes.recipes.ergo import contract as ergo_contract
 from hyperflare_recipes.recipes.gemma4 import contract as gemma4_contract
 from hyperflare_recipes.recipes.glm53 import contract as glm53_contract
@@ -440,6 +441,22 @@ def test_remaining_recipes_emit_valid_codec_layouts():
         step5_contract.prepare({}, s5_buffers, s5_pool, vocabulary=128000, mtp=False),
         s5_pool,
         s5_buffers,
+    )
+
+    # Fork recipe: Elephant-1 composes the dense Qwen decoder with BF16 attention pages and a block-end marker.
+    e1_layout = StateLayout.from_specs([
+        ("layer0.convolution", (8192, 3), torch.bfloat16),
+        ("layer0.recurrent", (32, 128, 128), torch.float32),
+        ("layer3.key", (128 * 512,), torch.uint8),
+        ("last_hidden", (4096,), torch.bfloat16),
+        ("consumed_tokens", (1,), torch.int64),
+    ])
+    e1_pool = SimpleNamespace(layout=e1_layout, pages={"layer3.key": torch.zeros((2, 128 * 512), dtype=torch.uint8)})
+    e1_buffers = {}
+    _assert_selene_plan_invariants(
+        elephant1_contract.prepare({}, e1_buffers, e1_pool, vocabulary=248320, block_end_marker=[248068]),
+        e1_pool,
+        e1_buffers,
     )
 
 
