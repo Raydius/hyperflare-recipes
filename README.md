@@ -51,7 +51,10 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 Qualification on this base: in the preparation image built for `v0.7.8-r1` (CPU-only, `--locked`),
 `pytest tests -q` adds zero failing test IDs over upstream recipes `00a856af7` installed against
 core `d4d904ed8` (`v0.7.8`, thirteen commits past the tag) and FlashInfer `c0f8a318`.
-Muse Glimmer, Elephant-1, and Qwen3.8 have not yet been exported or served on `v0.7.8-r1`.
+Muse Glimmer 1.5 (`muse_glimmer`, 1M context, BF16 KV, DFlash2 via local `--draft-model`, vision,
+concurrency 16, 103 graphs, 5,615,616 KV tokens on RTX PRO 6000, `gb202-tp1-202612221008`) has
+been exported and served live on `v0.7.8-r1`; Elephant-1 and Qwen3.8 have not yet been exported
+or served on `v0.7.8-r1`.
 The GPU tests, exports and measurements that have not run on this base are listed in
 [docs/TODO.txt](docs/TODO.txt).
 
