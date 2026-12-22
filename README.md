@@ -6,13 +6,13 @@ It is the recipes half of the Raydius Flare fork; the core half is
 [Raydius/flare-local-inference](https://github.com/Raydius/flare-local-inference).
 
 - **Base:** upstream recipes `00a856af7`, installed with upstream core
-  `a83231727` (`v0.7.8`, eleven commits past the tag). The release is `v0.7.8-r1`. `main`
+  `d4d904ed8` (`v0.7.8`, thirteen commits past the tag). The release is `v0.7.8-r1`. `main`
   mirrors upstream unchanged and `deploy` carries the fork's commits.
 - **Core commit:** `pyproject.toml` names `ignition` by the core fork's URL and
   one exact commit, and `uv.lock` records it for `ignition` and
   `flare-heliopause`. A release carries the same tag, `vMAJOR.MINOR.PATCH-rN`,
   in both forks, and this fork's tagged commit locks the core fork's tagged commit.
-- **FlashInfer:** upstream `local-inference-lab/flashinfer` `f09fca28`, the
+- **FlashInfer:** upstream `local-inference-lab/flashinfer` `c0f8a318`, the
   `main` commit current at the move's lock that this fork pins; the fork carries no FlashInfer change.
 - **Workflow:** the core fork's
   [FORK.md](https://github.com/Raydius/flare-local-inference/blob/deploy/FORK.md)
@@ -25,13 +25,13 @@ It is the recipes half of the Raydius Flare fork; the core half is
 ## Patches in this repository
 
 Each verdict is judged against upstream recipes `00a856af7` installed with core
-`a83231727` (`v0.7.8`). "Kept" and "adapted" patches are absent from upstream;
+`d4d904ed8` (`v0.7.8`). "Kept" and "adapted" patches are absent from upstream;
 an adapted patch was also fitted to an upstream mechanism on this base.
 
 | Patch | Paths | Verdict |
 |---|---|---|
 | Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Kept: upstream `00a856af7` has no `elephant1` and no `elephant-1-9b` alias |
-| Elephant-1 trained block mask, prepared side | `hyperflare_recipes/recipes/elephant1/attention.py`, `contract.py`, `hyperflare_recipes/components/varlen_attention.py` | Kept (re-export required for pre-`v0.7.6-r1` cores): `block_end_marker` sits at `FrontendContract` field 12; Elephant-1 cores exported before `v0.7.6-r1` (field 11) are refused at load |
+| Elephant-1 trained block mask, prepared side | `hyperflare_recipes/recipes/elephant1/attention.py`, `contract.py`, `hyperflare_recipes/components/varlen_attention.py` | Adapted (re-export required for pre-`v0.7.8-r1` cores): core `#1336` claimed `FrontendContract` field 12 for `reasoning_effort`, moving `block_end_marker` to field 13; Elephant-1 cores exported before `v0.7.8-r1` (field 11 or field 12) are refused at load |
 | `--draft-model` folder for `qwen38` | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/{recipe,decoder_state}.py` | Kept: upstream `00a856af7` declares no `DraftModelParameters` and no `--draft-model` flag |
 | YaRN-scaled `qwen38` contexts with DFlash2 (`> 262,144` up to `1,048,576`) | `hyperflare_recipes/recipes/qwen38/recipe.py`, `hyperflare_recipes/recipes/qwen38/bootstrap.py`, `docs/models/qwen38.md` | Kept: upstream `00a856af7` still calls `draft_config.validate_context(config.context)` at `recipes/qwen38/bootstrap.py:952`, whereas this fork removes the `qwen38` check while keeping `DFlash2Config.validate_context` intact |
 | Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Kept: upstream `00a856af7` carries none of these tools |
@@ -49,8 +49,7 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 
 Qualification on this base: in the preparation image built for `v0.7.8-r1` (CPU-only, `--locked`),
 `pytest tests -q` adds zero failing test IDs over upstream recipes `00a856af7` installed against
-core `a83231727` (`v0.7.8`, eleven commits past the tag) and FlashInfer `f09fca28` — 13,599
-collected against the baseline's 13,438 collected, with identical failing-ID sets.
+core `d4d904ed8` (`v0.7.8`, thirteen commits past the tag) and FlashInfer `c0f8a318`.
 Muse Glimmer, Elephant-1, and Qwen3.8 have not yet been exported or served on `v0.7.8-r1`.
 The GPU tests, exports and measurements that have not run on this base are listed in
 [docs/TODO.txt](docs/TODO.txt).
