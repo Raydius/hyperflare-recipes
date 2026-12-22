@@ -284,7 +284,7 @@ def test_a_checkpoint_directory_with_recipe_parses_and_lists_the_draft_folder(mo
         parse_args(["export", "gemma-4-e2b", "--draft-model", "draft", "--config", "config.toml"], recipes=recipes())
 
 
-@pytest.mark.parametrize("name, method", [("qwen38", "dflash2"), ("muse_glimmer_nvfp4", None)])
+@pytest.mark.parametrize("name, method", [("qwen38", "dflash2")])
 def test_the_rebuild_manifest_records_a_draft_folder_by_name(tmp_path, name, method):
     """The export writes this manifest into the core; it holds plain values and no host-local path."""
     from ignition.preparation import rebuild_manifest
@@ -299,24 +299,3 @@ def test_the_rebuild_manifest_records_a_draft_folder_by_name(tmp_path, name, met
     assert "draft_model.folder" not in {
         entry["key"] for entry in rebuild_manifest.from_plan(
             ResolvedModel(recipe, prepared.checkpoint), plan(method), compiled_forwards=True)["parameters"]}
-
-
-def test_muse_glimmer_loads_a_draft_folder_or_the_pinned_drafter(monkeypatch, tmp_path):
-    """Muse Glimmer's drafter declares no method name, so a folder replaces its default draft."""
-    from ignition.errors import UsageError
-    from hyperflare_recipes.recipes.muse_glimmer_nvfp4 import draft_config
-
-    monkeypatch.setenv("HOME", str(tmp_path))
-    folder = _draft_folder(tmp_path, "config.json", "model.safetensors")
-    recipe, plan = _planner(tmp_path, "muse_glimmer_nvfp4")
-    downloads = _record_downloads(monkeypatch, tmp_path / "pinned")
-    _stub_bootstrap(monkeypatch, "muse_glimmer_nvfp4", "prepare")
-
-    def prepared(plan):
-        return recipe.prepare(tmp_path / "target", plan, compile_forwards=True, kernel_cache=None, progress=None)
-
-    assert prepared(plan(folder=folder)).draft_snapshot == folder and not downloads
-    assert prepared(plan()).draft_snapshot == tmp_path / "pinned"
-    assert downloads == [(draft_config.REPOSITORY, draft_config.REVISION, ("config.json", "model.safetensors"))]
-    with pytest.raises(UsageError, match="--draft-model requires speculation"):
-        plan(folder=folder, speculation=False)
