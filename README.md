@@ -5,8 +5,8 @@ This fork carries local recipes and recipe changes on top of
 It is the recipes half of the Raydius Flare fork; the core half is
 [Raydius/flare-local-inference](https://github.com/Raydius/flare-local-inference).
 
-- **Base:** upstream recipes `00a856af7`, installed with upstream core
-  `d4d904ed8` (`v0.7.8`, thirteen commits past the tag). The release is `v0.7.8-r1`. `main`
+- **Base:** upstream recipes `92d9f7f3f`, installed with upstream core
+  `706fdae0f` (`v0.7.10`, one commit past the tag). The release is `v0.7.10-r1`. `main`
   mirrors upstream unchanged and `deploy` carries the fork's commits.
 - **Core commit:** `pyproject.toml` names `ignition` by the core fork's URL and
   one exact commit, and `uv.lock` records it for `ignition` and
@@ -24,18 +24,18 @@ It is the recipes half of the Raydius Flare fork; the core half is
 
 ## Patches in this repository
 
-Each verdict is judged against upstream recipes `00a856af7` installed with core
-`d4d904ed8` (`v0.7.8`). "Kept" and "adapted" patches are absent from upstream;
+Each verdict is judged against upstream recipes `92d9f7f3f` installed with core
+`706fdae0f` (`v0.7.10`). "Kept" and "adapted" patches are absent from upstream;
 an adapted patch was also fitted to an upstream mechanism on this base.
 
 | Patch | Paths | Verdict |
 |---|---|---|
-| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Kept: upstream `00a856af7` has no `elephant1` and no `elephant-1-9b` alias |
+| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Kept: upstream `92d9f7f3f` has no `elephant1` and no `elephant-1-9b` alias |
 | Elephant-1 trained block mask, prepared side | `hyperflare_recipes/recipes/elephant1/attention.py`, `contract.py`, `hyperflare_recipes/components/varlen_attention.py` | Adapted (re-export required for pre-`v0.7.8-r1` cores): core `#1336` claimed `FrontendContract` field 12 for `reasoning_effort`, moving `block_end_marker` to field 13; Elephant-1 cores exported before `v0.7.8-r1` (field 11 or field 12) are refused at load |
-| `--draft-model` folder for `qwen38` and `muse_glimmer` | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/{recipe,decoder_state}.py`, `hyperflare_recipes/recipes/muse_glimmer/recipe.py` | Kept: upstream `00a856af7` declares no `DraftModelParameters` and no `--draft-model` flag |
+| `--draft-model` folder for `qwen38` and `muse_glimmer` | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/{recipe,decoder_state}.py`, `hyperflare_recipes/recipes/muse_glimmer/recipe.py` | Kept: upstream `92d9f7f3f` declares no `DraftModelParameters` and no `--draft-model` flag |
 | Full 1M native context and BF16 KV cache default for `muse_glimmer` | `hyperflare_recipes/recipes/muse_glimmer/recipe.py` | Kept: upstream `6c3acae02` (#588) defaults `muse_glimmer` to 262,144 context and `fp8` KV for 32 GiB GPUs even though both checkpoints declare `max_position_embeddings: 1048576` and `bootstrap.py` supports 1,048,576; this fork defaults to 1,048,576 context and `bf16` KV (`--kv-cache-dtype fp8` stays available); 1M native context submitted upstream in [#654](https://github.com/local-inference-lab/hyperflare-blackwell-recipes/pull/654) |
-| YaRN-scaled `qwen38` contexts with DFlash2 (`> 262,144` up to `1,048,576`) | `hyperflare_recipes/recipes/qwen38/recipe.py`, `hyperflare_recipes/recipes/qwen38/bootstrap.py`, `docs/models/qwen38.md` | Kept: upstream `00a856af7` still calls `draft_config.validate_context(config.context)` at `recipes/qwen38/bootstrap.py:952`, whereas this fork removes the `qwen38` check while keeping `DFlash2Config.validate_context` intact |
-| Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Kept: upstream `00a856af7` carries none of these tools |
+| YaRN-scaled `qwen38` contexts with DFlash2 (`> 262,144` up to `1,048,576`) | `hyperflare_recipes/recipes/qwen38/recipe.py`, `hyperflare_recipes/recipes/qwen38/bootstrap.py`, `docs/models/qwen38.md` | Kept: upstream `92d9f7f3f` still calls `draft_config.validate_context(config.context)` at `recipes/qwen38/bootstrap.py:952`, whereas this fork removes the `qwen38` check while keeping `DFlash2Config.validate_context` intact |
+| Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Kept: upstream `92d9f7f3f` carries none of these tools |
 | Muse Glimmer 1.5 recipe `muse_glimmer_1_5_nvfp4` (and `muse_glimmer_nvfp4`) | | Retired (2026-12-21): dropped by operator decision during the move to upstream recipes `00a856af7`, superseded by upstream `6c3acae02` (#588), which adds the official `muse_glimmer` recipe (`muse-glimmer-1.5-30b-nvfp4`) using stock Helios `PATCH_MERGE_IMAGE_PREPARATION` and `BRACKETED_IMAGE_LAYOUT`. Core retains `WindowedPatch` load support so previously exported fork Glimmer 1.5 cores keep loading |
 | `QuantizedProjection` bias metadata and W4A16 `PreparedPromptScoring` `a16` binding (PR #576) | | Retired (2026-12-21): merged upstream in `03145ef96` (#576) |
 | Steering sidecar for Qwen3.8 (`--steering-sidecar`) | | Retired: dropped during the move to upstream recipes `8ce927aa` (2026-12-09), superseded by upstream `458ff567` (#108), which adds `hyperflare_recipes/components/steering.py` (277 lines), `hyperflare_recipes/recipes/qwen38/steering.py` (94), the `--steering-sidecar` flag (`recipes/qwen38/recipe.py:144`) and `tests/recipes/test_steering_sidecar.py` (1696 lines, 19 tests) for `qwen38` and `deepseek41`, including the row-sharded DMA prefill paths the fork's decoder refused; those three files on `deploy` are upstream's blobs, so the fork keeps no steering code or test, and no steered core has been exported or served |
@@ -48,13 +48,13 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 | FP8 paged prefill kernel call passes `kv_tile_ranges` | | Retired: upstream `ce095402` passes the argument |
 | Qwen preparation accepts the locked Transformers release | | Retired: upstream `069f7189` requires the locked release |
 
-Qualification on this base: in the preparation image built for `v0.7.8-r1` (CPU-only, `--locked`),
-`pytest tests -q` adds zero failing test IDs over upstream recipes `00a856af7` installed against
-core `d4d904ed8` (`v0.7.8`, thirteen commits past the tag) and FlashInfer `c0f8a318`.
+Qualification on this base: in the preparation image built for `v0.7.10-r1` (CPU-only, `--locked`),
+`pytest tests -q` adds zero failing test IDs over upstream recipes `92d9f7f3f` installed against
+core `706fdae0f` (`v0.7.10`, one commit past the tag) and FlashInfer `c0f8a318`.
 Muse Glimmer 1.5 (`muse_glimmer`, 1M context, BF16 KV, DFlash2 via local `--draft-model`, vision,
 concurrency 16, 103 graphs, 5,615,616 KV tokens on RTX PRO 6000, `gb202-tp1-202612221008`) has
 been exported and served live on `v0.7.8-r1`; Elephant-1 and Qwen3.8 have not yet been exported
-or served on `v0.7.8-r1`.
+or served on `v0.7.10-r1`.
 The GPU tests, exports and measurements that have not run on this base are listed in
 [docs/TODO.txt](docs/TODO.txt).
 
