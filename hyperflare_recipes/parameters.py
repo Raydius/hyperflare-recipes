@@ -1222,6 +1222,10 @@ class DraftModelParameters(ParameterGroup):
                              f" --speculative-method {speculation.method}")
         if root.multi_host:
             raise UsageError("--draft-model applies to single-host export; multi-host ranks load no external draft")
+        # Rebuild materializes draft weights from the PreparedWeightCatalog,
+        # not the local folder, so the folder's files are not required.
+        if context.command == "rebuild":
+            return
         missing = [name for name in self.files if not (self.folder / name).is_file()]
         if missing:
             raise UsageError(f"--draft-model: {self.folder} lacks {', '.join(missing)}")
