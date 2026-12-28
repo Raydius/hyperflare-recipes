@@ -14,7 +14,8 @@ from b12x.preparation import PreparationSession
 
 from hyperflare_recipes.components.linear import prepare_projection
 from hyperflare_recipes.components.varlen_attention import PreparedVarlenAttention
-from hyperflare_recipes.components.weights import DirectWeightLoader
+from .attention import projection_activation_mode
+from .weights import GlimmerLoader
 from ignition.components.vision_delivery import PreparedFeaturePublication
 from ignition.preparation.persistent import allocated_tensor_bytes, persistent_cat, persistent_copy
 from ignition.preparation.rebuild_manifest import weight_container
@@ -293,7 +294,7 @@ class VisionWeights:
             raise ValueError("Muse-Glimmer VisionWeights requires vision_config in config.json")
         v = config.vision
         before = allocated_tensor_bytes(device)
-        with DirectWeightLoader(
+        with GlimmerLoader(
             manifest,
             device,
             prefixes=(TOWER_PREFIX, ADAPTER_PREFIX, PROJECTION_NAME + "."),
@@ -308,11 +309,7 @@ class VisionWeights:
 
             def linear_with_bias(prefixes: tuple[str, ...]):
                 first_prefix = prefixes[0]
-                has_scale_inv = [f"{p}.weight_scale_inv" in loader._sources for p in prefixes]
-                if any(has_scale_inv) and not all(has_scale_inv):
-                    raise ValueError(f"mixed weight_scale_inv / weight_scale across fused vision group {prefixes!r}")
-                scale_name = "weight_scale_inv" if all(has_scale_inv) else "weight_scale"
-                weight = loader.load_linear_group(prefixes, scale_name=scale_name)
+                weight = loader.load_linear_group(prefixes, scale_name=loader.scale_name(prefixes))
                 if len(prefixes) == 1:
                     bias = loader.load_tensor(first_prefix + ".bias", dtype=torch.bfloat16)
                 else:
@@ -442,7 +439,7 @@ class _VisionEncoderLayer(torch.nn.Module):
             session=session,
             name=name + ".mlp.fc1",
             workspace=workspace,
-            activation_mode="a16",
+            activation_mode=projection_activation_mode(weights.fc1_weight),
             bias=weights.fc1_bias,
         ).functional(session=session)
         self.fc2 = prepare_projection(
