@@ -15,6 +15,7 @@ from .draft_config import DraftConfig
 
 PAGE_TOKENS = 128
 PREFIX = "model.language_model"
+TENSOR_FP8_HEAD_ONE_GPU = "Muse-Glimmer with a per-tensor FP8 lm_head supports one GPU only"
 VISION_PATCH_CAPACITIES = (1024, 4096, 16384)
 VISION_MAX_IMAGES = 4
 VISION_FEATURES = VISION_MAX_IMAGES * (VISION_PATCH_CAPACITIES[-1] // 4)
@@ -76,6 +77,15 @@ def _is_mxfp8_entry(entry: object) -> bool:
     if block is not None and block != [1, 32]:
         return False
     return group == 32 or (group is None and block == [1, 32])
+
+
+def is_tensor_fp8_entry(entry: object) -> bool:
+    """Match FP8 weights with one scale for the whole tensor."""
+    return (
+        isinstance(entry, Mapping)
+        and entry.get("quant_algo") == "FP8"
+        and all(entry.get(key) is None for key in ("group_size", "weight_block_size", "weight_scale_encoding"))
+    )
 
 
 def _layer_format_tag(entry: object) -> str | None:
@@ -141,10 +151,15 @@ class ModelConfig:
 
         quant, kv_algo = glimmer_quantized_layers(config)
         embed_name = PREFIX + ".embed_tokens"
-        if embed_name in quant and not _is_nvfp4_entry(quant[embed_name], "W4A16_NVFP4"):
-            raise ValueError(f"{embed_name} requires ModelOpt W4A16_NVFP4 (group size 16) or unquantized BF16")
-        if "lm_head" in quant and _layer_format_tag(quant["lm_head"]) is None:
-            raise ValueError("lm_head requires ModelOpt W4A16_NVFP4 (group size 16), MXFP8 (group size 32), or BF16")
+        # A lookup has no input activation, so W4A16_NVFP4 and NVFP4 declare the same embedding storage.
+        if embed_name in quant and not any(
+            _is_nvfp4_entry(quant[embed_name], algo) for algo in ("W4A16_NVFP4", "NVFP4")
+        ):
+            raise ValueError(f"{embed_name} requires ModelOpt W4A16_NVFP4 or NVFP4 (group size 16), or unquantized BF16")
+        if "lm_head" in quant and _layer_format_tag(quant["lm_head"]) is None and not is_tensor_fp8_entry(quant["lm_head"]):
+            raise ValueError(
+                "lm_head requires ModelOpt W4A16_NVFP4 (group size 16), MXFP8 (group size 32), per-tensor FP8, or BF16"
+            )
         for layer in range(c["num_hidden_layers"]):
             base = f"{PREFIX}.layers.{layer}"
             qkvg_tags = []

@@ -450,8 +450,9 @@
     CPU contract/loader/scaling tests, SM121 CUDA tests, and two-host TP2 SM121
     `ignition export` + live `flare run` serving with calibrated FP8 KV,
     `--online-mxfp8`, 50L MXFP8 vision, 15-token DFlash2, and `--steering-sidecar`
-    are verified. Close when SM120, SM103, and `--kv-cache-dtype bf16` pass
-    export and live serving parity.
+    are verified. The one-GPU layout with NVFP4 embeddings and a per-tensor FP8
+    `lm_head` has CPU tests only. Close when SM120, SM103, `--kv-cache-dtype bf16`,
+    and the FP8 `lm_head` pass export and live serving parity.
 
 [ ] Qualify schema-v2 `post_o_proj` runtime steering (`--steering-sidecar`) on
     Muse Glimmer (`muse_glimmer` / `muse-glimmer-1.5-30b-nvfp4`) at two-host

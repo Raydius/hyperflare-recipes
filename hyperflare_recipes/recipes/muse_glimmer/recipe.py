@@ -35,9 +35,11 @@ from .config import (
     ModelConfig,
     PAGE_TOKENS,
     PREFIX,
+    TENSOR_FP8_HEAD_ONE_GPU,
     VISION_FEATURES,
     VISION_MAX_IMAGES,
     VISION_WIDTH,
+    is_tensor_fp8_entry,
 )
 
 # The planner adds the BF16 embedding expansion to the packed text weights.
@@ -51,7 +53,7 @@ _DRAFT_BYTES = 1_870_207_632 + 5 * (2048 * 6656 * 9 // 16 + 4)
 _EMBEDDING_EXPANSION = 202048 * 6656 * (32 - 9) // 16 - 4
 # Exact byte deltas when switching projections from W4A16_NVFP4 (18/32 B/elem) to checkpoint-native
 # MXFP8 (34/32 B/elem, retaining scale_rows and scale_mma), online MXFP8 (33/32 B/elem with
-# retain_scale_rows=False), or BF16 (64/32 B/elem).
+# retain_scale_rows=False), per-tensor FP8 (33/32 B/elem), or BF16 (64/32 B/elem).
 _HEAD_ELEMS = 202048 * 6656
 _VISION_FC1_LAYER_ELEMS = 8960 * 1536
 _BF16_TO_MXFP8_HEAD_SAVINGS = _HEAD_ELEMS * (64 - 33) // 32
@@ -62,6 +64,7 @@ _IMAGE_SLOT_BYTES = VISION_FEATURES * VISION_WIDTH * 2
 @dataclass(frozen=True)
 class MuseGlimmerCheckpoint(Checkpoint):
     bf16_lm_head: bool = False
+    tensor_fp8_lm_head: bool = False
     online_quantized_device_bytes: MappingProxyType = MappingProxyType({})
 
 # FP8 default costs (13 global KV layers x 128 tokens x local KV heads x 128 dim x 2 planes x 1 B).
@@ -153,10 +156,17 @@ class MuseGlimmerParameters(RecipeParameters):
 
     def validate(self, context: ParameterContext) -> None:
         super().validate(context)
-        if self.online_mxfp8.enabled and not getattr(context.checkpoint, "bf16_lm_head", False):
-            raise UsageError(
-                "--online-mxfp8 requires a Muse-Glimmer checkpoint with an unquantized BF16 lm_head"
-            )
+        checkpoint = context.checkpoint
+        if self.online_mxfp8.enabled and not getattr(checkpoint, "bf16_lm_head", False):
+            # Rebuilding a core exported from another repository supplies a checkpoint record
+            # without the head format. That core's weights are already converted.
+            registered = {entry.repository for entry in RECIPE.checkpoints}
+            if isinstance(checkpoint, MuseGlimmerCheckpoint) or getattr(checkpoint, "repository", None) in registered:
+                raise UsageError(
+                    "--online-mxfp8 requires a Muse-Glimmer checkpoint with an unquantized BF16 lm_head"
+                )
+        if getattr(checkpoint, "tensor_fp8_lm_head", False) and (context.world_size or 1) > 1:
+            raise UsageError(TENSOR_FP8_HEAD_ONE_GPU)
         if self.steering_sidecar is not None:
             sidecar_path = Path(self.steering_sidecar).expanduser()
             if not sidecar_path.is_file():
@@ -184,6 +194,9 @@ class MuseGlimmerParameters(RecipeParameters):
 
     def manifest_parameters(self, context: ParameterContext):
         entries = list(super().manifest_parameters(context))
+        if not self.online_mxfp8.enabled:
+            # Weight reuse requires equal entries, and cores exported without this option record none.
+            entries = [entry for entry in entries if not entry[0].startswith("online_mxfp8")]
         digest = self.pinned_steering_sidecar_sha256()
         if digest is not None:
             entries.append(("muse_glimmer.steering_sidecar_sha256", ParameterScope.TARGET_WEIGHT, digest))
@@ -201,6 +214,8 @@ def _estimated_device_bytes(cfg: ModelConfig) -> tuple[int, int, int, bool]:
         text_bytes += _HEAD_ELEMS * (64 - 18) // 32
     elif head_entry.get("quant_algo") == "MXFP8":
         text_bytes += _HEAD_ELEMS * (34 - 18) // 32
+    elif is_tensor_fp8_entry(head_entry):
+        text_bytes += _HEAD_ELEMS * (33 - 18) // 32
     for layer in range(cfg.layers):
         base = f"{PREFIX}.layers.{layer}.self_attn"
         if quant[f"{base}.q_proj"].get("quant_algo") == "MXFP8":
@@ -237,6 +252,9 @@ def inspect_replacement(metadata, replacement):
     device_bytes, expansion_bytes, vision_delta, bf16_lm_head = _estimated_device_bytes(cfg)
     ranks = _ranks_with_vision_delta(_FP8_RANKS, vision_delta) if has_vision else _FP8_TEXT_ONLY_RANKS
     plain_ranks = _ranks_with_vision_delta(_FP8_PLAIN_RANKS, vision_delta) if has_vision else _FP8_TEXT_ONLY_PLAIN_RANKS
+    tensor_fp8_lm_head = is_tensor_fp8_entry(cfg.quantization.get("lm_head"))
+    if tensor_fp8_lm_head:
+        ranks, plain_ranks = (MappingProxyType({1: costs[1]}) for costs in (ranks, plain_ranks))
     base = {f.name: getattr(replacement, f.name) for f in fields(Checkpoint)}
     base.update(
         draft_bytes=_DRAFT_BYTES,
@@ -250,7 +268,11 @@ def inspect_replacement(metadata, replacement):
             else MappingProxyType({})
         ),
     )
-    return MuseGlimmerCheckpoint(**base, bf16_lm_head=bf16_lm_head)
+    return MuseGlimmerCheckpoint(
+        **base,
+        bf16_lm_head=bf16_lm_head,
+        tensor_fp8_lm_head=tensor_fp8_lm_head,
+    )
 
 
 def prepare(

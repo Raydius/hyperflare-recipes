@@ -74,14 +74,21 @@
 - **Text precision and KV storage:** Target text layers support both
   `W4A16_NVFP4` and `MXFP8` (`weight_scale` or `weight_scale_inv`) attention
   and output projections, `NVFP4` (W4A4) SwiGLU MLPs, and either `W4A16_NVFP4`
-  (expanded on load) or unquantized `BF16` embeddings and `lm_head`. When the
+  (expanded on load) or unquantized `BF16` embeddings and `lm_head`. On one GPU
+  they also support `NVFP4` embeddings and an `lm_head` stored as FP8 with one
+  scale for the whole tensor; planning refuses that `lm_head` on two GPUs. The
+  two published layouts of
+  `original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD` are the `BF16` head
+  (revision `9408610e`, branch `v2-23.7gb`) and the FP8 head (revision
+  `b65c2b737`). The FP8-head layout has CPU planning and loader tests only; no
+  GPU test, export or serving run covers it. When the
   checkpoint stores an unquantized `BF16` `lm_head`, `--online-mxfp8` repacks
   `lm_head` to `MXFP8` on load (leaving the DFlash2 draft body unchanged). Each
   continuation stores 39 circular sliding windows of 2,048 tokens; the 13
   global NoPE layers use 128-token paged KV storage.
-  `--kv-cache-dtype {fp8,bf16}` selects FP8 E4M3 (default: 60 MiB/row with
-  DFlash2, 851,968 B/page at TP1) or BF16 (100 MiB/row with DFlash2,
-  1,703,936 B/page at TP1). When the checkpoint sets
+  `--kv-cache-dtype {fp8,bf16}` selects BF16 (default: 100 MiB/row with
+  DFlash2, 1,703,936 B/page at TP1) or FP8 E4M3 (60 MiB/row with DFlash2,
+  851,968 B/page at TP1). When the checkpoint sets
   `kv_cache_quant_algo="FP8"`, required paired per-layer `k_scale`/`v_scale`
   tensors are applied in paged KV writes, paged attention, and sliding-window
   staging/commit (and bypassed under `--kv-cache-dtype bf16`). Two-host TP2

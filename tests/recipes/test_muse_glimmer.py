@@ -71,6 +71,9 @@ def test_reject_wrong_activation_precision(checkpoint, name):
     raw = json.loads((checkpoint / "config.json").read_text())
     layer = raw["quantization_config"]["quantized_layers"][name]
     layer["quant_algo"] = "W4A16_NVFP4" if layer["quant_algo"] != "W4A16_NVFP4" else "NVFP4"
+    if name.endswith("embed_tokens"):
+        # Embeddings accept both FP4 declarations: a lookup has no input activation.
+        layer["quant_algo"] = "MXFP8"
     with pytest.raises(ValueError, match="requires ModelOpt"):
         ModelConfig.from_dict(raw)
 

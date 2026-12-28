@@ -20,7 +20,7 @@ from ignition.preparation.persistent import allocated_tensor_bytes, persistent_c
 from ignition.preparation.rebuild_manifest import weight_container
 from ignition.preparation.tensor_metadata import record_numeric_tensor
 
-from .config import ModelConfig, PREFIX, glimmer_quantized_layers
+from .config import ModelConfig, PREFIX, TENSOR_FP8_HEAD_ONE_GPU, glimmer_quantized_layers
 
 _FP4_E2M1_TABLE = (
     0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0,
@@ -179,6 +179,12 @@ class GlimmerLoader(DirectWeightLoader):
         if "lm_head" in self.quantization:
             if online_mxfp8:
                 raise ValueError("lm_head is already quantized; --online-mxfp8 requires a BF16 lm_head")
+            if self.linear_format("lm_head") == "tensor_fp8":
+                # A partial vocabulary partition needs row padding, which this format does not support.
+                rows = self._sources["lm_head.weight"].shape[0]
+                if (first, last, width) != (0, rows, rows):
+                    raise ValueError(TENSOR_FP8_HEAD_ONE_GPU)
+                return self.load_linear_group(("lm_head",), row_ranges=((first, last),))
             return self.load_linear_group(
                 ("lm_head",),
                 row_ranges=((first, last),),
