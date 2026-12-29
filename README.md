@@ -5,15 +5,16 @@ This fork carries local recipes and recipe changes on top of
 It is the recipes half of the Raydius Flare fork; the core half is
 [Raydius/flare-local-inference](https://github.com/Raydius/flare-local-inference).
 
-- **Base:** upstream recipes `92d9f7f3f`, installed with upstream core
-  `706fdae0f` (`v0.7.10`, one commit past the tag). The release is `v0.7.10-r1`. `main`
+- **Base:** upstream recipes `2bbdfb347`, installed with upstream core
+  `73a95ac8c` (`v0.8.0`). The release is `v0.8.0-r1`. `main`
   mirrors upstream unchanged and `deploy` carries the fork's commits.
 - **Core commit:** `pyproject.toml` names `ignition` by the core fork's URL and
   one exact commit, and `uv.lock` records it for `ignition` and
   `flare-heliopause`. A release carries the same tag, `vMAJOR.MINOR.PATCH-rN`,
   in both forks, and this fork's tagged commit locks the core fork's tagged commit.
-- **FlashInfer:** upstream `local-inference-lab/flashinfer` `c0f8a318`, the
-  `main` commit current at the move's lock that this fork pins; the fork carries no FlashInfer change.
+- **FlashInfer:** upstream `local-inference-lab/flashinfer` `43299d52f`, locked via
+  `branch = "main"` in `pyproject.toml` and recorded by exact SHA in `uv.lock`;
+  the fork carries no FlashInfer change.
 - **Workflow:** the core fork's
   [FORK.md](https://github.com/Raydius/flare-local-inference/blob/deploy/FORK.md)
   specifies the branch model, the mirror sync, and the move to a newer upstream
@@ -24,21 +25,22 @@ It is the recipes half of the Raydius Flare fork; the core half is
 
 ## Patches in this repository
 
-Each verdict is judged against upstream recipes `92d9f7f3f` installed with core
-`706fdae0f` (`v0.7.10`). "Kept" and "adapted" patches are absent from upstream;
+Each verdict is judged against upstream recipes `2bbdfb347` installed with core
+`73a95ac8c` (`v0.8.0`). "Kept" and "adapted" patches are absent from upstream;
 an adapted patch was also fitted to an upstream mechanism on this base.
 
 | Patch | Paths | Verdict |
 |---|---|---|
-| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Kept: upstream `92d9f7f3f` has no `elephant1` and no `elephant-1-9b` alias |
+| Elephant-1 recipe `elephant1` (alias `elephant-1-9b`) | `hyperflare_recipes/recipes/elephant1/`, `hyperflare_recipes/components/weights.py`, `gated_delta.py` | Kept: upstream `2bbdfb347` has no `elephant1` and no `elephant-1-9b` alias |
 | Elephant-1 trained block mask, prepared side | `hyperflare_recipes/recipes/elephant1/attention.py`, `contract.py`, `hyperflare_recipes/components/varlen_attention.py` | Adapted (re-export required for pre-`v0.8.0-r1` cores): core `#1140`, `#1336`, and `v0.8.0` `#1525` claimed `FrontendContract` fields 11, 12, and 13 for `speech`, `reasoning_effort`, and `encode`, moving `block_end_marker` to field 100; Elephant-1 packages exported before `v0.8.0-r1` (field 11, 12, or 13) are refused at load and need a new export |
-| `--draft-model` folder for `qwen38` and `muse_glimmer` | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/{recipe,decoder_state}.py`, `hyperflare_recipes/recipes/muse_glimmer/recipe.py` | Kept: upstream `92d9f7f3f` declares no `DraftModelParameters` and no `--draft-model` flag |
-| Full 1M native context and BF16 KV cache default for `muse_glimmer` | `hyperflare_recipes/recipes/muse_glimmer/recipe.py` | Kept: upstream `6c3acae02` (#588) defaults `muse_glimmer` to 262,144 context and `fp8` KV for 32 GiB GPUs even though both checkpoints declare `max_position_embeddings: 1048576` and `bootstrap.py` supports 1,048,576; this fork defaults to 1,048,576 context and `bf16` KV (`--kv-cache-dtype fp8` stays available); 1M native context submitted upstream in [#654](https://github.com/local-inference-lab/hyperflare-blackwell-recipes/pull/654) |
-| Schema-v2 runtime steering sidecar (`--steering-sidecar`) for `muse_glimmer` (upstream [PR #689](https://github.com/local-inference-lab/hyperflare-recipes/pull/689), `2c2ef761df2530d0c4410e8523d28cf5924d3c30`) | `hyperflare_recipes/recipes/muse_glimmer/{bootstrap,contract,decoder,recipe,weights}.py`, `.github/workflows/python-cpu.yml`, `docs/{TODO.txt,model-development.md,model-preparation.md,models/gemma4-and-muse.md}`, `tests/recipes/test_muse_glimmer_steering.py` | Temporary backport: upstream `92d9f7f3f` has no `--steering-sidecar` on `muse_glimmer`; CPU contract tests pass, and `local/flare-ignition:0.7.10-r2` (core `aacb8a89b`, recipes `2ecfec634`) exported and served `gb202-tp1-202612270139` on RTX PRO 6000 (SM120, 96 GB; NVFP4, BF16 KV, 15 DFlash2 draft tokens, concurrency 16, 1,048,576 context, 103 graphs, 41m 57s; 44,032 KV pages / 5,636,096 KV tokens / 715 snapshots / 22.60 GiB loaded; `steering_scale` 0.0 matched omitted top-5 first-token logprobs, 1.0 shifted logprobs on 5 prompts with coherent output, router header `x-flare-steering: on` returned `x-flare-steering-applied: 1.0`, prefix-cache isolation and vision passed at both scales, DFlash2 accepted 1.823 vs 1.879 drafts/round at 226.59 vs 225.60 tok/s; no side-by-side comparison against the unsteered BF16-KV core); drop at the next rebase once upstream merges PR #689 |
-| MXFP8 and BF16 `muse_glimmer` checkpoints with calibrated FP8 KV scales, and `--online-mxfp8` (upstream [PR #785](https://github.com/local-inference-lab/hyperflare-recipes/pull/785), `7f3f575dceb2ed9fad72d72b1576e72700807969`) | `hyperflare_recipes/recipes/muse_glimmer/{attention,bootstrap,config,decoder,dflash,recipe,vision,weights}.py`, `hyperflare_recipes/components/window_attention.py`, `.github/workflows/python-cpu.yml`, `docs/{TODO.txt,model-preparation.md,models/gemma4-and-muse.md}`, `tests/recipes/test_muse_glimmer_mixed_precision.py` | Temporary backport: upstream recipes `2bbdfb347` refuses `original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD`. CPU tests pass; no SM120 GPU test, export or served request has run. Drop at the next base move once upstream merges PR #785 |
-| NVFP4 embeddings and a per-tensor FP8 `lm_head` for `muse_glimmer` on one GPU | `hyperflare_recipes/recipes/muse_glimmer/{config,recipe,weights}.py`, `tests/recipes/{test_muse_glimmer,test_muse_glimmer_fp8_head}.py`, `docs/{TODO.txt,models/gemma4-and-muse.md}` | Kept: neither upstream `2bbdfb347` nor PR #785 accepts revision `b65c2b737` of the same checkpoint. Also lets cores exported with `--online-mxfp8` be rebuilt, and records that option only when it is on. CPU tests pass; no GPU test, export or served request has run |
-| YaRN-scaled `qwen38` contexts with DFlash2 (`> 262,144` up to `1,048,576`) | `hyperflare_recipes/recipes/qwen38/recipe.py`, `hyperflare_recipes/recipes/qwen38/bootstrap.py`, `docs/models/qwen38.md` | Kept: upstream `92d9f7f3f` still calls `draft_config.validate_context(config.context)` at `recipes/qwen38/bootstrap.py:952`, whereas this fork removes the `qwen38` check while keeping `DFlash2Config.validate_context` intact |
-| Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Kept: upstream `92d9f7f3f` carries none of these tools |
+| `--draft-model` folder for `qwen38` and `muse_glimmer` | `hyperflare_recipes/parameters.py` (`DraftModelParameters`), `hyperflare_recipes/recipes/qwen38/{recipe,decoder_state}.py`, `hyperflare_recipes/recipes/muse_glimmer/recipe.py` | Kept: upstream `2bbdfb347` declares no `DraftModelParameters` and no `--draft-model` flag |
+| BF16 KV cache default for `muse_glimmer` | `hyperflare_recipes/recipes/muse_glimmer/recipe.py` | Kept: upstream `2bbdfb347` defaults `muse_glimmer` to `fp8` KV; this fork defaults to `bf16` KV (`--kv-cache-dtype fp8` stays available). The 1M native context hunk retired after upstream merged [#654](https://github.com/local-inference-lab/hyperflare-blackwell-recipes/pull/654) (`c3e898fbc`) |
+| MXFP8 and BF16 `muse_glimmer` checkpoints with calibrated FP8 KV scales, and `--online-mxfp8` (upstream [PR #785](https://github.com/local-inference-lab/hyperflare-recipes/pull/785), `7f3f575dceb2ed9fad72d72b1576e72700807969`) | `hyperflare_recipes/recipes/muse_glimmer/{attention,bootstrap,config,decoder,dflash,recipe,vision,weights}.py`, `hyperflare_recipes/components/window_attention.py`, `.github/workflows/python-cpu.yml`, `docs/{TODO.txt,model-preparation.md,models/gemma4-and-muse.md}`, `tests/recipes/test_muse_glimmer_mixed_precision.py` | Temporary backport: upstream recipes `2bbdfb347` refuses `original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD`. Gate CPU tests pass (96 of 96 QAD and `b12x` tests passed) and RTX PRO 6000 export/serving passed on `v0.8.0-r1` (`gb202-tp1-202612290416`, 67 of 67 requests, ~220 tok/s, 3.0 tokens per draft step). Drop at the next base move once upstream merges PR #785 |
+| NVFP4 embeddings and a per-tensor FP8 `lm_head` for `muse_glimmer` on one GPU | `hyperflare_recipes/recipes/muse_glimmer/{config,recipe,weights}.py`, `tests/recipes/{test_muse_glimmer,test_muse_glimmer_fp8_head}.py`, `docs/{TODO.txt,models/gemma4-and-muse.md}` | Kept: neither upstream `2bbdfb347` nor PR #785 accepts revision `b65c2b737` of the same checkpoint. Also lets cores exported with `--online-mxfp8` be rebuilt, and records that option only when it is on. Gate CPU tests pass and RTX PRO 6000 export/serving passed on `v0.8.0-r1` (`gb202-tp1-202612290416`, 1 GPU; multi-GPU refused by design) |
+| YaRN-scaled `qwen38` contexts with DFlash2 (`> 262,144` up to `1,048,576`) | `hyperflare_recipes/recipes/qwen38/recipe.py`, `hyperflare_recipes/recipes/qwen38/bootstrap.py`, `docs/models/qwen38.md` | Kept: upstream `2bbdfb347` still calls `draft_config.validate_context(config.context)` in `recipes/qwen38/bootstrap.py`, whereas this fork removes the `qwen38` check while keeping `DFlash2Config.validate_context` intact |
+| Elephant-1 and DFlash2 qualification tools | `qualify/elephant1_*.py`, `qualify/dflash2_*.py`, `qualify/long_context_passkey.py` | Kept: upstream `2bbdfb347` carries none of these tools |
+| Schema-v2 runtime steering sidecar (`--steering-sidecar`) for `muse_glimmer` (upstream [PR #689](https://github.com/local-inference-lab/hyperflare-recipes/pull/689), `2c2ef761df2530d0c4410e8523d28cf5924d3c30`) | | Retired (2026-12-28): merged upstream in `2c2ef761d` (merge `1558ad680`), an ancestor of `2bbdfb347`; fork backport commit `44368e548` dropped during rebase |
+| 1M native context default for `muse_glimmer` ([PR #654](https://github.com/local-inference-lab/hyperflare-blackwell-recipes/pull/654)) | | Retired (2026-12-28): merged upstream in `c3e898fbc`, an ancestor of `2bbdfb347`; fork keeps only its `bf16` KV cache default and `DraftModelParameters` |
 | Muse Glimmer 1.5 recipe `muse_glimmer_1_5_nvfp4` (and `muse_glimmer_nvfp4`) | | Retired (2026-12-21): dropped by operator decision during the move to upstream recipes `00a856af7`, superseded by upstream `6c3acae02` (#588), which adds the official `muse_glimmer` recipe (`muse-glimmer-1.5-30b-nvfp4`) using stock Helios `PATCH_MERGE_IMAGE_PREPARATION` and `BRACKETED_IMAGE_LAYOUT`. Core retains `WindowedPatch` load support so previously exported fork Glimmer 1.5 cores keep loading |
 | `QuantizedProjection` bias metadata and W4A16 `PreparedPromptScoring` `a16` binding (PR #576) | | Retired (2026-12-21): merged upstream in `03145ef96` (#576) |
 | Steering sidecar for Qwen3.8 (`--steering-sidecar`) | | Retired: dropped during the move to upstream recipes `8ce927aa` (2026-12-09), superseded by upstream `458ff567` (#108), which adds `hyperflare_recipes/components/steering.py` (277 lines), `hyperflare_recipes/recipes/qwen38/steering.py` (94), the `--steering-sidecar` flag (`recipes/qwen38/recipe.py:144`) and `tests/recipes/test_steering_sidecar.py` (1696 lines, 19 tests) for `qwen38` and `deepseek41`, including the row-sharded DMA prefill paths the fork's decoder refused; those three files on `deploy` are upstream's blobs, so the fork keeps no steering code or test, and no steered core has been exported or served |
@@ -51,15 +53,18 @@ an adapted patch was also fitted to an upstream mechanism on this base.
 | FP8 paged prefill kernel call passes `kv_tile_ranges` | | Retired: upstream `ce095402` passes the argument |
 | Qwen preparation accepts the locked Transformers release | | Retired: upstream `069f7189` requires the locked release |
 
-Qualification on this base: in the preparation image built for `v0.7.10-r1` (CPU-only, `--locked`),
-`pytest tests -q` adds zero failing test IDs over upstream recipes `92d9f7f3f` installed against
-core `706fdae0f` (`v0.7.10`, one commit past the tag) and FlashInfer `c0f8a318`.
-Muse Glimmer 1.5 (`muse_glimmer`, 1M context, BF16 KV, DFlash2 via local `--draft-model`, vision,
-concurrency 16, 103 graphs, 5,615,616 KV tokens on RTX PRO 6000, `gb202-tp1-202612221008`) has
-been exported and served live on `v0.7.8-r1`; Elephant-1 and Qwen3.8 have not yet been exported
-or served on `v0.7.10-r1`.
+Qualification on this base: in the preparation image built for `v0.8.0-r1` (`local/flare-ignition:0.8.0-r1`,
+CPU-only, `--locked`), `pytest tests -q` (9,073 passed, 14 failed, 6,222 skipped; 96 of 96 QAD and `b12x`
+tests passed) adds zero failing test IDs over upstream recipes `2bbdfb347` installed against core
+`73a95ac8c` (`v0.8.0`) and FlashInfer `43299d52f`.
+On RTX PRO 6000 (SM120, 96 GB), `local/flare-ignition:0.8.0-r1` loaded the `0.7.11`-exported Muse Glimmer
+1.5 QAD package (`gb202-tp1-202612282143`, 10 of 10 served checks passed) and exported and served its own
+QAD package (`gb202-tp1-202612290416`, 17 min, 67 of 67 requests passed, ~220 tok/s single stream, 3.0
+tokens per draft step, 10 of 10 served checks passed up to 124K tokens and 16 concurrent requests).
+Elephant-1 (re-export required for `block_end_marker` field 100), Qwen profiles, context beyond 124K,
+the steering delta, and multi-GPU have not been tested on `v0.8.0-r1`.
 The GPU tests, exports and measurements that have not run on this base are listed in
-[docs/TODO.txt](docs/TODO.txt).
+[docs/TODO.txt](docs/TODO.txt) and the core fork's `docs/TODO.md`.
 
 ---
 
