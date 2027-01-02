@@ -335,6 +335,7 @@ jobs:
             tests/recipes/test_kimi31_duo_steering.py \
             tests/recipes/test_muse_glimmer_steering.py \
             tests/recipes/test_muse_glimmer_mixed_precision.py \
+            tests/recipes/test_muse_glimmer_fp8_head.py \
             tests/recipes/test_muse_glimmer_fusions.py \
             tests/recipes/test_muse_glimmer_lcm_partitions.py \
             tests/recipes/test_glm53_weights.py \

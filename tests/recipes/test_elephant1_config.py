@@ -93,11 +93,15 @@ def test_dense_decoder_hooks_support_elephant1_geometry_and_bf16_cache(config, m
     assert scratch.gdn.gated.shape == (4, 32 * 128)
     assert scratch.gdn.a.shape == (4, 32)
 
+    assert config.kv_cache_dtype == "bf16"
+    assert (config.gdn_key_heads, config.gdn_value_heads, config.gdn_value_dim) == (16, 32, 4096)
+
     monkeypatch.setattr(torch.cuda, "get_device_capability", lambda _device: (12, 0))
     source = torch.empty((128, config.hidden), dtype=torch.bfloat16, device="meta")
     metadata = SimpleNamespace(page_table=torch.empty((1, 8), dtype=torch.int32, device="meta"))
-    assert decoder._attention_query_dtype(source, metadata, "prefill", 256, torch.bfloat16) == torch.bfloat16
-    assert decoder._attention_query_dtype(source, metadata, "prefill", 256, torch.float8_e4m3fn) == torch.float8_e4m3fn
+    assert decoder._attention_query_dtype(source, metadata, "prefill", 256, config.kv_cache_dtype) == torch.bfloat16
+    assert decoder._attention_query_dtype(source, metadata, "prefill", 256, "nvfp4") == torch.bfloat16
+    assert decoder._attention_query_dtype(source, metadata, "prefill", 256, "fp8") == torch.float8_e4m3fn
 
 
 def test_block_attention_probe_tensor_bytes_ignores_non_tensor_fields():

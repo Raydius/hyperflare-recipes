@@ -46,6 +46,7 @@ class ModelConfig:
     text: dict
     quantization: dict
     draft: object = None
+    kv_cache_dtype: str = "bf16"
 
     @classmethod
     def load(cls, snapshot):
@@ -104,6 +105,18 @@ class ModelConfig:
     @property
     def vocabulary(self):
         return self.text["vocab_size"]
+
+    @property
+    def gdn_key_heads(self):
+        return int(self.text["linear_num_key_heads"])
+
+    @property
+    def gdn_value_heads(self):
+        return int(self.text["linear_num_value_heads"])
+
+    @property
+    def gdn_value_dim(self):
+        return self.gdn_value_heads * int(self.text["linear_value_head_dim"])
 
     @property
     def pack_gdn_inputs(self):

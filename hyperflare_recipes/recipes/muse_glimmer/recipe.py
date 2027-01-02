@@ -189,10 +189,15 @@ class MuseGlimmerParameters(RecipeParameters):
 
     def validate(self, context: ParameterContext) -> None:
         super().validate(context)
-        if self.online_mxfp8.enabled and not getattr(context.checkpoint, "bf16_lm_head", False):
-            raise UsageError(
-                "--online-mxfp8 requires a Muse-Glimmer checkpoint with an unquantized BF16 lm_head"
-            )
+        checkpoint = context.checkpoint
+        if self.online_mxfp8.enabled and not getattr(checkpoint, "bf16_lm_head", False):
+            # Rebuilding a core exported from another repository supplies a checkpoint record
+            # without the head format. That core's weights are already converted.
+            registered = {entry.repository for entry in RECIPE.checkpoints}
+            if isinstance(checkpoint, MuseGlimmerCheckpoint) or getattr(checkpoint, "repository", None) in registered:
+                raise UsageError(
+                    "--online-mxfp8 requires a Muse-Glimmer checkpoint with an unquantized BF16 lm_head"
+                )
         draft_head_fmt = self.draft_quantization.draft_head_quantization
         if draft_head_fmt is not None:
             head_fmt = getattr(
@@ -255,6 +260,9 @@ class MuseGlimmerParameters(RecipeParameters):
 
     def manifest_parameters(self, context: ParameterContext):
         entries = list(super().manifest_parameters(context))
+        if not self.online_mxfp8.enabled:
+            # Weight reuse requires equal entries, and cores exported without this option record none.
+            entries = [entry for entry in entries if not entry[0].startswith("online_mxfp8")]
         digest = self.pinned_steering_sidecar_sha256()
         if digest is not None:
             entries.append(("muse_glimmer.steering_sidecar_sha256", ParameterScope.TARGET_WEIGHT, digest))
