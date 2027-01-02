@@ -113,9 +113,9 @@
   but not yet live-served on exported cores. Each
   continuation stores 39 circular sliding windows of 2,048 tokens; the 13
   global NoPE layers use 128-token paged KV storage.
-  `--kv-cache-dtype {fp8,bf16}` selects FP8 E4M3 (default: 60 MiB/row with
-  DFlash2, 851,968 B/page at TP1) or BF16 (100 MiB/row with DFlash2,
-  1,703,936 B/page at TP1). When the checkpoint sets
+  `--kv-cache-dtype {fp8,bf16}` selects BF16 (default: 100 MiB/row with
+  DFlash2, 1,703,936 B/page at TP1) or FP8 E4M3 (60 MiB/row with DFlash2,
+  851,968 B/page at TP1). When the checkpoint sets
   `kv_cache_quant_algo="FP8"`, required paired per-layer `k_scale`/`v_scale`
   tensors are applied in paged KV writes, paged attention, and sliding-window
   staging/commit (and bypassed under `--kv-cache-dtype bf16`). Two-host TP2
